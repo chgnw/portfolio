@@ -9,6 +9,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Self-contained server in .next/standalone, used by the Docker image.
+  output: "standalone",
+  // Keep the database driver out of the server bundle.
+  serverExternalPackages: ["mysql2"],
   experimental: {
     serverActions: {
       // Media uploads go through a server action.

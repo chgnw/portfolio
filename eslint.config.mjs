@@ -10,7 +10,7 @@ const compat = new FlatCompat({
 });
 
 const eslintConfig = [
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  // An object with only `ignores` is a global ignore (inside a rules block it is not).
   {
     ignores: [
       "node_modules/**",
@@ -19,6 +19,9 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
     ],
+  },
+  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  {
     rules: {
       // Matiin error petik/apostrof
       "react/no-unescaped-entities": "off",

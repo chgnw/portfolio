@@ -1,5 +1,5 @@
 -- =============================================================================
--- 001_init.sql — Portfolio CMS schema (3NF)
+-- 001_init.sql — Portfolio CMS schema (3NF) for MySQL 8 / MariaDB 10.4+
 --
 -- Naming convention
 --   ms_*  master data   : reference entities other rows point to
@@ -13,60 +13,71 @@
 -- Every table carries the standard audit columns:
 --   bIsDeleted, bIsActive, dtmCreatedAt, szCreatedBy, dtmLastUpdatedAt, szUpdatedBy
 -- All primary keys are strings named after the entity (szUserId, szProjectId…).
+--
+-- Notes for MySQL
+--   * utf8mb4_bin: ids, hashes and text compare exactly (case-sensitive), so the
+--     audit columns also change on case-only edits. E-mails are stored lowercase.
+--   * Timestamps are ISO-8601 strings written by the application (they sort
+--     correctly as text), so there are no server-side defaults or time zones.
+--   * The migration runner executes this file one statement at a time, split on
+--     ";" at the end of a line.
 -- =============================================================================
-
-PRAGMA foreign_keys = ON;
 
 -- -----------------------------------------------------------------------------
 -- Security
 -- -----------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS ms_user (
-  szUserId          TEXT    NOT NULL PRIMARY KEY,
-  szEmail           TEXT    NOT NULL COLLATE NOCASE,
-  szPasswordHash    TEXT    NOT NULL,
-  szDisplayName     TEXT    NOT NULL DEFAULT '',
-  dtmLastLoginAt    TEXT    NULL,
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
-CREATE UNIQUE INDEX IF NOT EXISTS ux_ms_user_email ON ms_user (szEmail) WHERE bIsDeleted = 0;
+  szUserId          VARCHAR(48)  NOT NULL,
+  szEmail           VARCHAR(320) NOT NULL,
+  szPasswordHash    VARCHAR(100) NOT NULL,
+  szDisplayName     VARCHAR(150) NOT NULL DEFAULT '',
+  dtmLastLoginAt    VARCHAR(30)  NULL,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szUserId),
+  UNIQUE KEY ux_ms_user_email (szEmail)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS tr_user_session (
-  szSessionId       TEXT    NOT NULL PRIMARY KEY,
-  szUserId          TEXT    NOT NULL REFERENCES ms_user (szUserId),
-  szTokenHash       TEXT    NOT NULL,
-  dtmExpiresAt      TEXT    NOT NULL,
-  dtmRevokedAt      TEXT    NULL,
-  szIpAddress       TEXT    NOT NULL DEFAULT '',
-  szUserAgent       TEXT    NOT NULL DEFAULT '',
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
-CREATE UNIQUE INDEX IF NOT EXISTS ux_tr_user_session_token ON tr_user_session (szTokenHash);
-CREATE INDEX IF NOT EXISTS ix_tr_user_session_user ON tr_user_session (szUserId);
+  szSessionId       VARCHAR(48)  NOT NULL,
+  szUserId          VARCHAR(48)  NOT NULL,
+  szTokenHash       CHAR(64)     NOT NULL,
+  dtmExpiresAt      VARCHAR(30)  NOT NULL,
+  dtmRevokedAt      VARCHAR(30)  NULL,
+  szIpAddress       VARCHAR(100) NOT NULL DEFAULT '',
+  szUserAgent       VARCHAR(300) NOT NULL DEFAULT '',
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szSessionId),
+  UNIQUE KEY ux_tr_user_session_token (szTokenHash),
+  KEY ix_tr_user_session_user (szUserId),
+  CONSTRAINT fk_tr_user_session_user FOREIGN KEY (szUserId) REFERENCES ms_user (szUserId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS tr_login_attempt (
-  szLoginAttemptId  TEXT    NOT NULL PRIMARY KEY,
-  szEmail           TEXT    NOT NULL COLLATE NOCASE,
-  szIpAddress       TEXT    NOT NULL DEFAULT '',
-  bIsSuccess        INTEGER NOT NULL DEFAULT 0 CHECK (bIsSuccess IN (0, 1)),
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
-CREATE INDEX IF NOT EXISTS ix_tr_login_attempt_email ON tr_login_attempt (szEmail, dtmCreatedAt);
-CREATE INDEX IF NOT EXISTS ix_tr_login_attempt_ip ON tr_login_attempt (szIpAddress, dtmCreatedAt);
+  szLoginAttemptId  VARCHAR(48)  NOT NULL,
+  szEmail           VARCHAR(320) NOT NULL,
+  szIpAddress       VARCHAR(100) NOT NULL DEFAULT '',
+  bIsSuccess        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szLoginAttemptId),
+  KEY ix_tr_login_attempt_email (szEmail, dtmCreatedAt),
+  KEY ix_tr_login_attempt_ip (szIpAddress, dtmCreatedAt)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- -----------------------------------------------------------------------------
 -- Master data
@@ -74,251 +85,286 @@ CREATE INDEX IF NOT EXISTS ix_tr_login_attempt_ip ON tr_login_attempt (szIpAddre
 
 -- Media: either an uploaded binary (binContent) or an external/static URL.
 CREATE TABLE IF NOT EXISTS ms_media (
-  szMediaId         TEXT    NOT NULL PRIMARY KEY,
-  szFileName        TEXT    NOT NULL DEFAULT '',
-  szMimeType        TEXT    NOT NULL DEFAULT '',
-  iSizeBytes        INTEGER NOT NULL DEFAULT 0,
-  szExternalUrl     TEXT    NULL,
-  binContent        BLOB    NULL,
-  szChecksum        TEXT    NULL,
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  CHECK (szExternalUrl IS NOT NULL OR binContent IS NOT NULL)
-);
-CREATE INDEX IF NOT EXISTS ix_ms_media_checksum ON ms_media (szChecksum);
+  szMediaId         VARCHAR(48)  NOT NULL,
+  szFileName        VARCHAR(300) NOT NULL DEFAULT '',
+  szMimeType        VARCHAR(150) NOT NULL DEFAULT '',
+  iSizeBytes        INT          NOT NULL DEFAULT 0,
+  szExternalUrl     VARCHAR(2000) NULL,
+  binContent        LONGBLOB     NULL,
+  szChecksum        CHAR(64)     NULL,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szMediaId),
+  KEY ix_ms_media_checksum (szChecksum),
+  CONSTRAINT ck_ms_media_source CHECK (szExternalUrl IS NOT NULL OR binContent IS NOT NULL)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- Owner profile (single row in practice).
 CREATE TABLE IF NOT EXISTS ms_profile (
-  szProfileId         TEXT    NOT NULL PRIMARY KEY,
-  szFullName          TEXT    NOT NULL DEFAULT '',
-  szJobTitle          TEXT    NOT NULL DEFAULT '',
-  szShortBio          TEXT    NOT NULL DEFAULT '',
-  szAboutDescription  TEXT    NOT NULL DEFAULT '',
-  szCvMediaId         TEXT    NULL REFERENCES ms_media (szMediaId),
-  szCvFileName        TEXT    NOT NULL DEFAULT '',
-  bIsDeleted          INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive           INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt        TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy         TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy         TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
+  szProfileId       VARCHAR(48)  NOT NULL,
+  szFullName        VARCHAR(150) NOT NULL DEFAULT '',
+  szJobTitle        VARCHAR(150) NOT NULL DEFAULT '',
+  szShortBio        TEXT         NOT NULL,
+  szAboutDescription TEXT         NOT NULL,
+  szCvMediaId       VARCHAR(48)  NULL,
+  szCvFileName      VARCHAR(200) NOT NULL DEFAULT '',
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szProfileId),
+  CONSTRAINT fk_ms_profile_cv FOREIGN KEY (szCvMediaId) REFERENCES ms_media (szMediaId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- Fixed page sections (layout is fixed by design; only labels/visibility change).
 CREATE TABLE IF NOT EXISTS ms_section (
-  szSectionId       TEXT    NOT NULL PRIMARY KEY,
-  szSectionKey      TEXT    NOT NULL,
-  szNavLabel        TEXT    NOT NULL DEFAULT '',
-  iSortOrder        INTEGER NOT NULL DEFAULT 0,
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
-CREATE UNIQUE INDEX IF NOT EXISTS ux_ms_section_key ON ms_section (szSectionKey);
+  szSectionId       VARCHAR(48)  NOT NULL,
+  szSectionKey      VARCHAR(30)  NOT NULL,
+  szNavLabel        VARCHAR(60) NOT NULL DEFAULT '',
+  iSortOrder        INT          NOT NULL DEFAULT 0,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szSectionId),
+  UNIQUE KEY ux_ms_section_key (szSectionKey)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- Headings, taglines, button labels… one row per (section, text key).
 CREATE TABLE IF NOT EXISTS ms_site_text (
-  szSiteTextId      TEXT    NOT NULL PRIMARY KEY,
-  szSectionId       TEXT    NOT NULL REFERENCES ms_section (szSectionId),
-  szTextKey         TEXT    NOT NULL,
-  szValue           TEXT    NOT NULL DEFAULT '',
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
-CREATE UNIQUE INDEX IF NOT EXISTS ux_ms_site_text_key ON ms_site_text (szSectionId, szTextKey);
+  szSiteTextId      VARCHAR(48)  NOT NULL,
+  szSectionId       VARCHAR(48)  NOT NULL,
+  szTextKey         VARCHAR(60)  NOT NULL,
+  szValue           TEXT         NOT NULL,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szSiteTextId),
+  UNIQUE KEY ux_ms_site_text_key (szSectionId, szTextKey),
+  CONSTRAINT fk_ms_site_text_section FOREIGN KEY (szSectionId) REFERENCES ms_section (szSectionId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- Companies, universities, schools… shared by experience & education.
 CREATE TABLE IF NOT EXISTS ms_organization (
-  szOrganizationId  TEXT    NOT NULL PRIMARY KEY,
-  szName            TEXT    NOT NULL DEFAULT '',
-  szWebsiteUrl      TEXT    NOT NULL DEFAULT '',
-  szLogoMediaId     TEXT    NULL REFERENCES ms_media (szMediaId),
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
+  szOrganizationId  VARCHAR(48)  NOT NULL,
+  szName            VARCHAR(200) NOT NULL DEFAULT '',
+  szWebsiteUrl      VARCHAR(2000) NOT NULL DEFAULT '',
+  szLogoMediaId     VARCHAR(48)  NULL,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szOrganizationId),
+  CONSTRAINT fk_ms_organization_logo FOREIGN KEY (szLogoMediaId) REFERENCES ms_media (szMediaId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS ms_employment_type (
-  szEmploymentTypeId TEXT    NOT NULL PRIMARY KEY,
-  szName             TEXT    NOT NULL DEFAULT '',
-  bIsDeleted         INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive          INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy        TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy        TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
+  szEmploymentTypeId VARCHAR(48)  NOT NULL,
+  szName            VARCHAR(100) NOT NULL DEFAULT '',
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szEmploymentTypeId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- Technologies are shared by project tech tags and the skills section.
 CREATE TABLE IF NOT EXISTS ms_technology (
-  szTechnologyId    TEXT    NOT NULL PRIMARY KEY,
-  szName            TEXT    NOT NULL DEFAULT '',
-  szIconKey         TEXT    NULL,
-  szIconMediaId     TEXT    NULL REFERENCES ms_media (szMediaId),
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
+  szTechnologyId    VARCHAR(48)  NOT NULL,
+  szName            VARCHAR(100) NOT NULL DEFAULT '',
+  szIconKey         VARCHAR(100) NULL,
+  szIconMediaId     VARCHAR(48)  NULL,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szTechnologyId),
+  CONSTRAINT fk_ms_technology_icon FOREIGN KEY (szIconMediaId) REFERENCES ms_media (szMediaId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- -----------------------------------------------------------------------------
 -- Transaction data (portfolio entries)
 -- -----------------------------------------------------------------------------
+
+-- Dates are 'YYYY' or 'YYYY-MM'.
 CREATE TABLE IF NOT EXISTS tr_experience (
-  szExperienceId      TEXT    NOT NULL PRIMARY KEY,
-  szOrganizationId    TEXT    NOT NULL REFERENCES ms_organization (szOrganizationId),
-  szEmploymentTypeId  TEXT    NULL REFERENCES ms_employment_type (szEmploymentTypeId),
-  szRoleTitle         TEXT    NOT NULL DEFAULT '',
-  szStartDate         TEXT    NOT NULL DEFAULT '',   -- 'YYYY' or 'YYYY-MM'
-  szEndDate           TEXT    NOT NULL DEFAULT '',
-  bIsCurrent          INTEGER NOT NULL DEFAULT 0 CHECK (bIsCurrent IN (0, 1)),
-  szPeriodNote        TEXT    NOT NULL DEFAULT '',
-  szDescription       TEXT    NOT NULL DEFAULT '',
-  iSortOrder          INTEGER NOT NULL DEFAULT 0,
-  bIsDeleted          INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive           INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt        TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy         TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy         TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
+  szExperienceId    VARCHAR(48)  NOT NULL,
+  szOrganizationId  VARCHAR(48)  NOT NULL,
+  szEmploymentTypeId VARCHAR(48)  NULL,
+  szRoleTitle       VARCHAR(200) NOT NULL DEFAULT '',
+  szStartDate       VARCHAR(7)   NOT NULL DEFAULT '',
+  szEndDate         VARCHAR(7)   NOT NULL DEFAULT '',
+  bIsCurrent        TINYINT(1)   NOT NULL DEFAULT 0,
+  szPeriodNote      VARCHAR(200) NOT NULL DEFAULT '',
+  szDescription     TEXT         NOT NULL,
+  iSortOrder        INT          NOT NULL DEFAULT 0,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szExperienceId),
+  CONSTRAINT fk_tr_experience_org FOREIGN KEY (szOrganizationId) REFERENCES ms_organization (szOrganizationId),
+  CONSTRAINT fk_tr_experience_emp FOREIGN KEY (szEmploymentTypeId) REFERENCES ms_employment_type (szEmploymentTypeId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS tr_education (
-  szEducationId     TEXT    NOT NULL PRIMARY KEY,
-  szOrganizationId  TEXT    NOT NULL REFERENCES ms_organization (szOrganizationId),
-  szDegree          TEXT    NOT NULL DEFAULT '',
-  szStartDate       TEXT    NOT NULL DEFAULT '',
-  szEndDate         TEXT    NOT NULL DEFAULT '',
-  bIsCurrent        INTEGER NOT NULL DEFAULT 0 CHECK (bIsCurrent IN (0, 1)),
-  szPeriodNote      TEXT    NOT NULL DEFAULT '',
-  iSortOrder        INTEGER NOT NULL DEFAULT 0,
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
+  szEducationId     VARCHAR(48)  NOT NULL,
+  szOrganizationId  VARCHAR(48)  NOT NULL,
+  szDegree          VARCHAR(200) NOT NULL DEFAULT '',
+  szStartDate       VARCHAR(7)   NOT NULL DEFAULT '',
+  szEndDate         VARCHAR(7)   NOT NULL DEFAULT '',
+  bIsCurrent        TINYINT(1)   NOT NULL DEFAULT 0,
+  szPeriodNote      VARCHAR(200) NOT NULL DEFAULT '',
+  iSortOrder        INT          NOT NULL DEFAULT 0,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szEducationId),
+  CONSTRAINT fk_tr_education_org FOREIGN KEY (szOrganizationId) REFERENCES ms_organization (szOrganizationId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS tr_project (
-  szProjectId       TEXT    NOT NULL PRIMARY KEY,
-  szTitle           TEXT    NOT NULL DEFAULT '',
-  szSummary         TEXT    NOT NULL DEFAULT '',
-  iSortOrder        INTEGER NOT NULL DEFAULT 0,
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
+  szProjectId       VARCHAR(48)  NOT NULL,
+  szTitle           VARCHAR(200) NOT NULL DEFAULT '',
+  szSummary         TEXT         NOT NULL,
+  iSortOrder        INT          NOT NULL DEFAULT 0,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szProjectId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS tr_project_image (
-  szProjectImageId  TEXT    NOT NULL PRIMARY KEY,
-  szProjectId       TEXT    NOT NULL REFERENCES tr_project (szProjectId),
-  szMediaId         TEXT    NOT NULL REFERENCES ms_media (szMediaId),
-  iSortOrder        INTEGER NOT NULL DEFAULT 0,
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
-CREATE INDEX IF NOT EXISTS ix_tr_project_image_project ON tr_project_image (szProjectId);
+  szProjectImageId  VARCHAR(48)  NOT NULL,
+  szProjectId       VARCHAR(48)  NOT NULL,
+  szMediaId         VARCHAR(48)  NOT NULL,
+  iSortOrder        INT          NOT NULL DEFAULT 0,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szProjectImageId),
+  KEY ix_tr_project_image_project (szProjectId),
+  CONSTRAINT fk_tr_project_image_project FOREIGN KEY (szProjectId) REFERENCES tr_project (szProjectId),
+  CONSTRAINT fk_tr_project_image_media FOREIGN KEY (szMediaId) REFERENCES ms_media (szMediaId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- Many-to-many: project <-> technology
 CREATE TABLE IF NOT EXISTS tr_project_technology (
-  szProjectTechnologyId TEXT    NOT NULL PRIMARY KEY,
-  szProjectId           TEXT    NOT NULL REFERENCES tr_project (szProjectId),
-  szTechnologyId        TEXT    NOT NULL REFERENCES ms_technology (szTechnologyId),
-  iSortOrder            INTEGER NOT NULL DEFAULT 0,
-  bIsDeleted            INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive             INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt          TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy           TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy           TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
-CREATE INDEX IF NOT EXISTS ix_tr_project_technology_project ON tr_project_technology (szProjectId);
+  szProjectTechnologyId VARCHAR(48)  NOT NULL,
+  szProjectId       VARCHAR(48)  NOT NULL,
+  szTechnologyId    VARCHAR(48)  NOT NULL,
+  iSortOrder        INT          NOT NULL DEFAULT 0,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szProjectTechnologyId),
+  KEY ix_tr_project_technology_project (szProjectId),
+  CONSTRAINT fk_tr_project_technology_project FOREIGN KEY (szProjectId) REFERENCES tr_project (szProjectId),
+  CONSTRAINT fk_tr_project_technology_tech FOREIGN KEY (szTechnologyId) REFERENCES ms_technology (szTechnologyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS tr_project_link (
-  szProjectLinkId   TEXT    NOT NULL PRIMARY KEY,
-  szProjectId       TEXT    NOT NULL REFERENCES tr_project (szProjectId),
-  szLabel           TEXT    NOT NULL DEFAULT '',
-  szUrl             TEXT    NOT NULL DEFAULT '',
-  szIconKey         TEXT    NULL,
-  szIconMediaId     TEXT    NULL REFERENCES ms_media (szMediaId),
-  iSortOrder        INTEGER NOT NULL DEFAULT 0,
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
-CREATE INDEX IF NOT EXISTS ix_tr_project_link_project ON tr_project_link (szProjectId);
+  szProjectLinkId   VARCHAR(48)  NOT NULL,
+  szProjectId       VARCHAR(48)  NOT NULL,
+  szLabel           VARCHAR(100) NOT NULL DEFAULT '',
+  szUrl             VARCHAR(2000) NOT NULL DEFAULT '',
+  szIconKey         VARCHAR(100) NULL,
+  szIconMediaId     VARCHAR(48)  NULL,
+  iSortOrder        INT          NOT NULL DEFAULT 0,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szProjectLinkId),
+  KEY ix_tr_project_link_project (szProjectId),
+  CONSTRAINT fk_tr_project_link_project FOREIGN KEY (szProjectId) REFERENCES tr_project (szProjectId),
+  CONSTRAINT fk_tr_project_link_icon FOREIGN KEY (szIconMediaId) REFERENCES ms_media (szMediaId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- Detail sections shown on the back of a project card (Background, Process…)
 CREATE TABLE IF NOT EXISTS tr_project_detail (
-  szProjectDetailId TEXT    NOT NULL PRIMARY KEY,
-  szProjectId       TEXT    NOT NULL REFERENCES tr_project (szProjectId),
-  szHeading         TEXT    NOT NULL DEFAULT '',
-  szBody            TEXT    NOT NULL DEFAULT '',
-  iSortOrder        INTEGER NOT NULL DEFAULT 0,
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
-CREATE INDEX IF NOT EXISTS ix_tr_project_detail_project ON tr_project_detail (szProjectId);
+  szProjectDetailId VARCHAR(48)  NOT NULL,
+  szProjectId       VARCHAR(48)  NOT NULL,
+  szHeading         VARCHAR(150) NOT NULL DEFAULT '',
+  szBody            TEXT         NOT NULL,
+  iSortOrder        INT          NOT NULL DEFAULT 0,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szProjectDetailId),
+  KEY ix_tr_project_detail_project (szProjectId),
+  CONSTRAINT fk_tr_project_detail_project FOREIGN KEY (szProjectId) REFERENCES tr_project (szProjectId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS tr_skill (
-  szSkillId             TEXT    NOT NULL PRIMARY KEY,
-  szTechnologyId        TEXT    NOT NULL REFERENCES ms_technology (szTechnologyId),
-  szCertificateMediaId  TEXT    NULL REFERENCES ms_media (szMediaId),
-  iSortOrder            INTEGER NOT NULL DEFAULT 0,
-  bIsDeleted            INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive             INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt          TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy           TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy           TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
+  szSkillId         VARCHAR(48)  NOT NULL,
+  szTechnologyId    VARCHAR(48)  NOT NULL,
+  szCertificateMediaId VARCHAR(48)  NULL,
+  iSortOrder        INT          NOT NULL DEFAULT 0,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szSkillId),
+  CONSTRAINT fk_tr_skill_tech FOREIGN KEY (szTechnologyId) REFERENCES ms_technology (szTechnologyId),
+  CONSTRAINT fk_tr_skill_cert FOREIGN KEY (szCertificateMediaId) REFERENCES ms_media (szMediaId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- Icon + display name, optionally wrapped in a link.
 CREATE TABLE IF NOT EXISTS tr_social_link (
-  szSocialLinkId    TEXT    NOT NULL PRIMARY KEY,
-  szDisplayName     TEXT    NOT NULL DEFAULT '',
-  szUrl             TEXT    NOT NULL DEFAULT '',
-  szIconKey         TEXT    NULL,
-  szIconMediaId     TEXT    NULL REFERENCES ms_media (szMediaId),
-  iSortOrder        INTEGER NOT NULL DEFAULT 0,
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
+  szSocialLinkId    VARCHAR(48)  NOT NULL,
+  szDisplayName     VARCHAR(150) NOT NULL DEFAULT '',
+  szUrl             VARCHAR(2000) NOT NULL DEFAULT '',
+  szIconKey         VARCHAR(100) NULL,
+  szIconMediaId     VARCHAR(48)  NULL,
+  iSortOrder        INT          NOT NULL DEFAULT 0,
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szSocialLinkId),
+  CONSTRAINT fk_tr_social_link_icon FOREIGN KEY (szIconMediaId) REFERENCES ms_media (szMediaId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- Each publish freezes an immutable snapshot of the content. Production only
 -- ever reads the latest row here, so draft edits never leak to the live site.
@@ -326,15 +372,16 @@ CREATE TABLE IF NOT EXISTS tr_social_link (
 -- copies the price at sale time; the editable source of truth stays in the
 -- normalized tables above.)
 CREATE TABLE IF NOT EXISTS tr_publish_history (
-  szPublishId       TEXT    NOT NULL PRIMARY KEY,
-  szContentHash     TEXT    NOT NULL,
-  szSnapshotJson    TEXT    NOT NULL,
-  szNote            TEXT    NOT NULL DEFAULT '',
-  bIsDeleted        INTEGER NOT NULL DEFAULT 0 CHECK (bIsDeleted IN (0, 1)),
-  bIsActive         INTEGER NOT NULL DEFAULT 1 CHECK (bIsActive IN (0, 1)),
-  dtmCreatedAt      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szCreatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM',
-  dtmLastUpdatedAt  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  szUpdatedBy       TEXT    NOT NULL DEFAULT 'SYSTEM'
-);
-CREATE INDEX IF NOT EXISTS ix_tr_publish_history_created ON tr_publish_history (dtmCreatedAt);
+  szPublishId       VARCHAR(48)  NOT NULL,
+  szContentHash     CHAR(64)     NOT NULL,
+  szSnapshotJson    LONGTEXT     NOT NULL,
+  szNote            VARCHAR(300) NOT NULL DEFAULT '',
+  bIsDeleted        TINYINT(1)   NOT NULL DEFAULT 0,
+  bIsActive         TINYINT(1)   NOT NULL DEFAULT 1,
+  dtmCreatedAt      VARCHAR(30)  NOT NULL,
+  szCreatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  dtmLastUpdatedAt  VARCHAR(30)  NOT NULL,
+  szUpdatedBy       VARCHAR(48)  NOT NULL DEFAULT 'SYSTEM',
+  PRIMARY KEY (szPublishId),
+  KEY ix_tr_publish_history_created (dtmCreatedAt)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

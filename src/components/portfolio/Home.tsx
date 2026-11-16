@@ -1,4 +1,6 @@
-import { FiDownload } from "react-icons/fi";
+import { FiArrowRight, FiDownload } from "react-icons/fi";
+import { Icon } from "@/components/icons/Icon";
+import { SmartLink } from "./SmartLink";
 import type { SectionProps } from "./types";
 
 export const Home = ({ view, goTo }: SectionProps) => {
@@ -7,40 +9,57 @@ export const Home = ({ view, goTo }: SectionProps) => {
   const next = view.nav.find((n) => n.key !== "home");
 
   return (
-    <div className="text-center flex flex-col items-center justify-center h-full pt-16 md:pt-0">
-      <div className="flex flex-col gap-4 mb-6">
-        <h1 className="text-5xl md:text-7xl font-bold">{profile.fullName}</h1>
-        <p className="text-xl md:text-2xl text-primary">{profile.jobTitle}</p>
-        <p className="max-w-xl mx-auto text-lg text-foreground/80 whitespace-pre-line">{profile.shortBio}</p>
-      </div>
+    <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
+      <p className="glass-effect mb-7 inline-flex items-center gap-2.5 rounded-full px-4 py-1.5 text-sm font-medium text-muted">
+        <span className="relative flex h-2 w-2">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60 motion-reduce:hidden" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+        </span>
+        {profile.jobTitle}
+      </p>
 
-      <div className="flex flex-col sm:flex-row gap-4 w-full justify-center">
+      <h1 className="text-gradient font-display text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl md:text-7xl">{profile.fullName}</h1>
+      <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted whitespace-pre-line">{profile.shortBio}</p>
+
+      <div className="mt-10 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
         {next && (
           <button
             onClick={() => goTo(next.key)}
-            className="relative group px-8 py-4 text-lg rounded-full font-semibold overflow-hidden
-                       glass-effect bg-card/70 text-foreground shadow-lg
-                       transition-transform duration-300 hover:scale-102 border border-white/20
-                       w-full sm:w-80 whitespace-nowrap"
+            className="group inline-flex items-center justify-center gap-2 rounded-full bg-foreground px-7 py-3.5 font-semibold text-pole
+                       shadow-lg shadow-black/20 transition duration-200 hover:opacity-90"
           >
-            <span className="relative z-10 transition-colors duration-500 group-hover:text-white">{t.primaryCta}</span>
+            {t.primaryCta}
+            <FiArrowRight className="transition-transform duration-200 group-hover:translate-x-1" />
           </button>
         )}
-
         {profile.cvUrl && (
           <a
             href={profile.cvUrl}
             download={profile.cvFileName}
-            className="relative flex items-center justify-center gap-2 px-8 py-4 text-lg rounded-full font-semibold
-                       glass-effect bg-card/70 text-foreground shadow-lg
-                       transition-transform duration-300 hover:scale-102 border border-white/20
-                       w-full sm:w-80 whitespace-nowrap"
+            className="glass-effect inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 font-semibold text-foreground
+                       transition duration-200 hover:border-foreground/25 hover:bg-foreground/10"
           >
             <FiDownload />
-            <span className="relative z-10">{t.cvCta}</span>
+            {t.cvCta}
           </a>
         )}
       </div>
+
+      {view.socialLinks.some((l) => l.url) && (
+        <ul className="mt-10 flex flex-wrap justify-center gap-2">
+          {view.socialLinks.filter((l) => l.url).map((link, i) => (
+            <li key={i}>
+              <SmartLink
+                href={link.url}
+                title={link.label}
+                className="flex h-11 w-11 items-center justify-center rounded-full text-muted transition duration-200 hover:bg-foreground/10 hover:text-primary"
+              >
+                <Icon icon={link.icon} size={20} label={link.label} />
+              </SmartLink>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

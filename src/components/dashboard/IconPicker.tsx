@@ -6,7 +6,7 @@ import { Icon } from "@/components/icons/Icon";
 import { ICON_PACKS, type IconPack } from "@/lib/content/schema";
 import { ICON_PACK_LABELS, loadIconPack, parseIconKey, type IconComponent } from "@/lib/icons/packs";
 import { useEditor } from "./EditorContext";
-import { Button, inputCls } from "./fields";
+import { Button, inputCls, labelCls } from "./fields";
 import { MediaLibraryModal } from "./MediaPicker";
 
 export interface IconValue {
@@ -37,11 +37,11 @@ function IconSearchModal({ initial, onSelect, onClose }: { initial: string | nul
   }, [icons, query]);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
-      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-xl border border-slate-700 bg-slate-950 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col dash-pop rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-slate-800 p-4">
           <h3 className="font-semibold text-slate-100">Choose an icon</h3>
-          <Button variant="ghost" onClick={onClose}><FiX /></Button>
+          <Button variant="ghost" size="icon" title="Close" onClick={onClose}><FiX /></Button>
         </div>
         <div className="flex flex-wrap gap-2 border-b border-slate-800 p-4">
           <select className={`${inputCls} max-w-[14rem]`} value={pack} onChange={(e) => setPack(e.target.value as IconPack)}>
@@ -78,7 +78,7 @@ export function IconPicker({ label, value, onChange }: { label: string; value: I
 
   return (
     <div className="space-y-1">
-      <span className="block text-xs font-medium uppercase tracking-wide text-slate-400">{label}</span>
+      <span className={labelCls}>{label}</span>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-12 w-12 items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-2xl text-slate-200">
           <Icon icon={hasValue ? { iconKey: value.iconKey, imageUrl } : null} />

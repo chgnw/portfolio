@@ -41,5 +41,5 @@ export default async function PortfolioPage() {
     );
   }
   const icons = await renderIcons(collectIconKeys(view));
-  return <PortfolioView view={view} icons={icons} enableDashboardShortcut />;
+  return <PortfolioView view={view} icons={icons} enableDashboardShortcut trackVisit />;
 }

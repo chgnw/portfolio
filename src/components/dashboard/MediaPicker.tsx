@@ -5,7 +5,7 @@ import { FiFileText, FiImage, FiUpload, FiX } from "react-icons/fi";
 import { uploadMediaAction, addMediaUrlAction } from "@/app/dashboard/(app)/actions";
 import type { MediaItem } from "@/lib/content/schema";
 import { useEditor } from "./EditorContext";
-import { Button, inputCls } from "./fields";
+import { Button, inputCls, labelCls } from "./fields";
 
 export function MediaThumb({ media, className = "h-16 w-16" }: { media: MediaItem | undefined; className?: string }) {
   if (!media) {
@@ -66,11 +66,11 @@ export function MediaLibraryModal({
   });
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
-      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-xl border border-slate-700 bg-slate-950 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col dash-pop rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-slate-800 p-4">
           <h3 className="font-semibold text-slate-100">Media library</h3>
-          <Button variant="ghost" onClick={onClose}><FiX /></Button>
+          <Button variant="ghost" size="icon" title="Close" onClick={onClose}><FiX /></Button>
         </div>
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 p-4">
           <input ref={fileRef} type="file" hidden
@@ -111,7 +111,7 @@ export function MediaPicker({
   const media = value ? doc.media.find((m) => m.id === value) : undefined;
   return (
     <div className="space-y-1">
-      <span className="block text-xs font-medium uppercase tracking-wide text-slate-400">{label}</span>
+      <span className={labelCls}>{label}</span>
       <div className="flex items-center gap-3">
         <MediaThumb media={media} />
         <div className="flex flex-col gap-1.5">

@@ -2,86 +2,97 @@
 import { useState } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Pagination, Autoplay } from "swiper/modules";
-import { FiInfo } from "react-icons/fi";
-import { motion } from "framer-motion";
+import { FiRotateCw } from "react-icons/fi";
+import { motion, useReducedMotion } from "framer-motion";
 import { Icon } from "@/components/icons/Icon";
 import { Img } from "./Img";
+import { SectionHeading } from "./SectionHeading";
 import { SmartLink } from "./SmartLink";
 import type { SectionProps } from "./types";
 
 import "swiper/css";
 import "swiper/css/pagination";
 
+const face = { backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" } as const;
+
 export const Projects = ({ view }: SectionProps) => {
   const t = view.texts.projects;
+  const reduceMotion = useReducedMotion();
   const [flippedCards, setFlippedCards] = useState<string[]>([]);
 
   const toggleFlip = (id: string) =>
     setFlippedCards((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <h2 className="text-4xl md:text-5xl font-bold mb-6 text-center">{t.heading}</h2>
-      {t.tagline && <p className="text-xl text-foreground/80 mb-12 text-center">{t.tagline}</p>}
-      {view.projects.length === 0 && <p className="text-center text-foreground/60 italic">{t.empty}</p>}
+    <div className="mx-auto max-w-6xl">
+      <SectionHeading title={t.heading} tagline={t.tagline} />
+      {view.projects.length === 0 && <p className="text-center italic text-muted">{t.empty}</p>}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {view.projects.map((project) => {
           const isFlipped = flippedCards.includes(project.id);
 
           return (
-            <div key={project.id} className="w-full h-[600px]" style={{ perspective: "1000px" }}>
+            <div key={project.id} className="h-[34rem] w-full" style={{ perspective: "1400px" }}>
               <motion.div
-                className="relative w-full h-full cursor-pointer"
+                role="button"
+                tabIndex={0}
+                aria-pressed={isFlipped}
+                aria-label={`${project.title} — ${isFlipped ? t.flipBackHint : t.flipHint}`}
+                className="group relative h-full w-full cursor-pointer rounded-2xl"
                 onClick={() => toggleFlip(project.id)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    toggleFlip(project.id);
+                  }
+                }}
                 animate={{ rotateY: isFlipped ? 180 : 0 }}
-                transition={{ duration: 0.6, type: "spring", stiffness: 100 }}
+                transition={reduceMotion ? { duration: 0 } : { duration: 0.6, type: "spring", stiffness: 90, damping: 16 }}
                 style={{ transformStyle: "preserve-3d" }}
               >
-                {/* Front Side */}
-                <div
-                  className="absolute inset-0 glass-effect rounded-lg shadow-md overflow-hidden"
-                  style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}
-                >
+                {/* Front */}
+                <div className="glass-effect absolute inset-0 flex flex-col overflow-hidden rounded-2xl transition-colors duration-200 group-hover:border-foreground/20" style={face} aria-hidden={isFlipped}>
                   <Swiper
                     modules={[Pagination, Autoplay]}
                     spaceBetween={0}
                     slidesPerView={1}
                     pagination={{ clickable: true }}
-                    autoplay={{ delay: 3500, disableOnInteraction: false }}
-                    className="w-full h-64 md:h-72"
+                    autoplay={reduceMotion ? false : { delay: 3500, disableOnInteraction: false }}
+                    className="h-56 w-full shrink-0 bg-black/30"
                   >
                     {project.images.map((img, j) => (
                       <SwiperSlide key={`${img}-${j}`}>
-                        <Img src={img} alt={`${project.title} image ${j + 1}`} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-contain" />
+                        <Img src={img} alt={`${project.title} screenshot ${j + 1}`} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-contain" />
                       </SwiperSlide>
                     ))}
                   </Swiper>
 
-                  <div className="p-6 flex flex-col h-[calc(100%-18rem)]">
-                    <div className="flex flex-wrap gap-2 mb-3">
+                  <div className="flex min-h-0 flex-1 flex-col p-6">
+                    <h3 className="font-display text-xl font-semibold">{project.title}</h3>
+                    <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-muted whitespace-pre-line">{project.summary}</p>
+
+                    <div className="mt-4 flex flex-wrap gap-1.5">
                       {project.techStack.map((tech) => (
-                        <span key={tech} className="px-3 py-1 text-xs font-medium bg-white/10 text-foreground/90 rounded-full">
+                        <span key={tech} className="rounded-full border border-foreground/10 bg-foreground/5 px-2.5 py-1 text-xs font-medium text-muted">
                           {tech}
                         </span>
                       ))}
                     </div>
 
-                    <h3 className="font-bold text-xl">{project.title}</h3>
-                    <p className="text-sm text-foreground/80 mt-3 mb-4 flex-grow whitespace-pre-line overflow-hidden">{project.summary}</p>
-
-                    <div className="flex items-center justify-between mt-auto gap-3">
-                      <div className="flex flex-wrap gap-4">
+                    <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+                      <div className="flex flex-wrap gap-1">
                         {project.links.map((link, k) => (
                           <SmartLink
                             key={k}
                             href={link.url}
                             title={link.label}
-                            className="flex items-center gap-1.5 hover:text-primary transition-colors"
+                            className="flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-muted transition-colors hover:bg-foreground/10 hover:text-primary"
                             onClick={(e) => e.stopPropagation()}
                           >
                             {(link.icon.iconKey || link.icon.imageUrl) ? (
-                              <Icon icon={link.icon} size={24} label={link.label} />
+                              <Icon icon={link.icon} size={20} label={link.label} />
                             ) : (
                               <span className="text-sm underline underline-offset-4">{link.label}</span>
                             )}
@@ -89,41 +100,31 @@ export const Projects = ({ view }: SectionProps) => {
                         ))}
                       </div>
 
-                      <div className="flex items-center gap-2 text-xs text-foreground/60 animate-pulse shrink-0">
-                        <FiInfo size={16} />
-                        <span>{t.flipHint}</span>
-                      </div>
+                      <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted transition-colors group-hover:text-primary">
+                        <FiRotateCw size={14} />
+                        {t.flipHint}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Back Side */}
-                <div
-                  className="absolute inset-0 glass-effect rounded-lg shadow-md overflow-hidden p-6"
-                  style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
-                >
-                  <div className="h-full flex flex-col">
-                    <h3 className="font-bold text-2xl mb-4 pb-2 border-b border-white/10">{project.title}</h3>
+                {/* Back */}
+                <div className="glass-effect absolute inset-0 flex flex-col overflow-hidden rounded-2xl p-6" style={{ ...face, transform: "rotateY(180deg)" }} aria-hidden={!isFlipped}>
+                  <h3 className="mb-4 border-b border-foreground/10 pb-3 font-display text-xl font-semibold">{project.title}</h3>
 
-                    <div className="flex-1 overflow-y-auto scrollbar-hide">
-                      <div className="space-y-4 pr-2">
-                        {project.details.map((d, k) => (
-                          <div key={k}>
-                            <h4 className="font-semibold text-lg mb-2 flex items-center gap-2">
-                              <span className="w-1 h-6 bg-primary rounded-full"></span>
-                              {d.heading}
-                            </h4>
-                            <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-line">{d.body}</p>
-                          </div>
-                        ))}
+                  <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1 scrollbar-hide">
+                    {project.details.map((d, k) => (
+                      <div key={k}>
+                        <h4 className="eyebrow mb-1.5">{d.heading}</h4>
+                        <p className="text-sm leading-relaxed text-muted whitespace-pre-line">{d.body}</p>
                       </div>
-                    </div>
-
-                    <div className="flex items-center justify-center gap-2 text-xs text-foreground/60 mt-4 pt-4 border-t border-white/10 animate-pulse">
-                      <FiInfo size={16} />
-                      <span>{t.flipBackHint}</span>
-                    </div>
+                    ))}
                   </div>
+
+                  <p className="mt-4 flex items-center justify-center gap-1.5 border-t border-foreground/10 pt-4 text-xs text-muted">
+                    <FiRotateCw size={14} />
+                    {t.flipBackHint}
+                  </p>
                 </div>
               </motion.div>
             </div>

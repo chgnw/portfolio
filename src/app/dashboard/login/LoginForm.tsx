@@ -4,21 +4,24 @@ import { useActionState } from "react";
 import { FiLock } from "react-icons/fi";
 import { loginAction } from "./actions";
 
+const inputCls =
+  "w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition hover:border-white/20 focus:border-primary focus:ring-2 focus:ring-primary/25";
+
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(loginAction, null);
 
   return (
-    <form action={formAction} className="w-full max-w-sm p-8 rounded-2xl glass-effect space-y-5 shadow-2xl">
-      <div className="text-center space-y-2">
-        <div className="mx-auto w-12 h-12 rounded-full bg-white/10 flex items-center justify-center text-primary">
+    <form action={formAction} className="glass-effect w-full max-w-sm space-y-5 rounded-3xl p-8">
+      <div className="space-y-2 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 text-slate-950">
           <FiLock size={22} />
         </div>
-        <h1 className="text-2xl font-bold">Dashboard</h1>
+        <h1 className="font-display text-2xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-sm text-foreground/60">Owner access only.</p>
       </div>
 
-      <label className="block space-y-1">
-        <span className="text-sm text-foreground/80">Email</span>
+      <label className="block space-y-1.5">
+        <span className="text-sm font-medium text-foreground/80">Email</span>
         <input
           name="email"
           type="email"
@@ -27,22 +30,16 @@ export function LoginForm() {
           defaultValue={state?.email ?? ""}
           autoComplete="username"
           required
-          className="w-full p-3 rounded-lg bg-black/30 border border-white/10 focus:border-primary outline-none"
+          className={inputCls}
         />
       </label>
-      <label className="block space-y-1">
-        <span className="text-sm text-foreground/80">Password</span>
-        <input
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          className="w-full p-3 rounded-lg bg-black/30 border border-white/10 focus:border-primary outline-none"
-        />
+      <label className="block space-y-1.5">
+        <span className="text-sm font-medium text-foreground/80">Password</span>
+        <input name="password" type="password" autoComplete="current-password" required className={inputCls} />
       </label>
 
       {state?.error && (
-        <p role="alert" className="text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg p-3">
+        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
           {state.error}
         </p>
       )}
@@ -50,7 +47,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="w-full py-3 rounded-lg font-semibold bg-primary text-gray-900 hover:opacity-90 disabled:opacity-60 transition"
+        className="w-full rounded-full bg-white py-3 font-semibold text-slate-900 shadow-lg shadow-indigo-500/20 transition hover:bg-blue-50 disabled:opacity-60"
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>

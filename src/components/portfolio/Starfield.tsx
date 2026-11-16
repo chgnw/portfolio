@@ -18,12 +18,12 @@ export function Starfield() {
     // Generate static stars only on client side to avoid hydration mismatch
     useEffect(() => {
         setStars(
-            Array.from({ length: 150 }, (_, i) => ({
+            Array.from({ length: 110 }, (_, i) => ({
                 id: i,
                 x: Math.random() * 100,
                 y: Math.random() * 100,
-                size: Math.random() * 2 + 1,
-                opacity: Math.random() * 0.5 + 0.3,
+                size: Math.random() * 1.6 + 0.6,
+                opacity: Math.random() * 0.45 + 0.2,
                 twinkleDuration: Math.random() * 3 + 2,
                 twinkleDelay: Math.random() * 5,
             }))
@@ -32,7 +32,7 @@ export function Starfield() {
 
     return (
         <div
-            className="fixed inset-0 overflow-hidden pointer-events-none"
+            className="sky-stars fixed inset-0 overflow-hidden pointer-events-none"
             style={{ zIndex: 0 }}
             aria-hidden="true"
             suppressHydrationWarning

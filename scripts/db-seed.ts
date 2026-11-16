@@ -5,7 +5,7 @@
  *
  * Also creates the admin account when ADMIN_EMAIL / ADMIN_PASSWORD are set.
  */
-import { db, writeBatch } from "../src/lib/db/client";
+import { closeDb, query, writeBatch } from "../src/lib/db/client";
 import { newId } from "../src/lib/ids";
 import { SECTION_DEFINITIONS } from "../src/lib/content/registry";
 import { portfolioDocumentSchema, type PortfolioDocument, type MediaItem } from "../src/lib/content/schema";
@@ -24,8 +24,8 @@ async function main() {
   loadEnv();
   await migrate();
   const force = process.argv.includes("--force");
-  const existing = await db().execute("SELECT COUNT(*) AS n FROM ms_profile WHERE bIsDeleted = 0");
-  if (Number(existing.rows[0].n) > 0 && !force) {
+  const existing = await query("SELECT COUNT(*) AS n FROM ms_profile WHERE bIsDeleted = 0");
+  if (Number(existing[0].n) > 0 && !force) {
     console.log("Content already exists — skipping seed (use --force to reset content).");
   } else {
     if (force) await writeBatch(CONTENT_TABLES.map((t) => `DELETE FROM ${t}`));
@@ -189,7 +189,9 @@ async function seedContent() {
   console.log("✔ seeded and published initial content");
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  })
+  .finally(closeDb);

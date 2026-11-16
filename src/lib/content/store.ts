@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import type { InStatement, InValue, Row } from "@libsql/client";
-import { db, writeBatch } from "@/lib/db/client";
+import { query, queryAll, writeBatch, type Row, type SqlValue, type Statement } from "@/lib/db/client";
 import { newId } from "@/lib/ids";
 import { SECTION_DEFINITIONS } from "./registry";
 import type { MediaItem, PortfolioDocument } from "./schema";
@@ -19,9 +18,7 @@ const strOrNull = (v: unknown) => (v === null || v === undefined || v === "" ? n
 const bool = (v: unknown) => Number(v) === 1;
 const b = (v: boolean) => (v ? 1 : 0);
 
-async function select(sql: string, args: InValue[] = []): Promise<Row[]> {
-  return (await db().execute({ sql, args })).rows;
-}
+const select = query;
 
 /** Stable JSON (sorted keys) so equal content always hashes the same. */
 function canonical(value: unknown): string {
@@ -50,13 +47,13 @@ export async function loadDocument(): Promise<PortfolioDocument> {
   const [
     profileRows, sectionRows, textRows, orgRows, empRows, techRows, expRows, eduRows,
     projRows, imgRows, ptRows, linkRows, detailRows, skillRows, socialRows, mediaRows,
-  ] = await db().batch([
+  ] = await queryAll([
     `SELECT * FROM ms_profile WHERE ${LIVE} ORDER BY dtmCreatedAt LIMIT 1`,
     `SELECT * FROM ms_section WHERE ${LIVE} ORDER BY iSortOrder`,
     `SELECT szSectionId, szTextKey, szValue FROM ms_site_text WHERE ${LIVE}`,
     `SELECT * FROM ms_organization WHERE ${LIVE} ORDER BY szName`,
     `SELECT * FROM ms_employment_type WHERE ${LIVE} ORDER BY szName`,
-    `SELECT * FROM ms_technology WHERE ${LIVE} ORDER BY szName COLLATE NOCASE`,
+    `SELECT * FROM ms_technology WHERE ${LIVE} ORDER BY LOWER(szName), szName`,
     `SELECT * FROM tr_experience WHERE ${LIVE} ORDER BY iSortOrder`,
     `SELECT * FROM tr_education WHERE ${LIVE} ORDER BY iSortOrder`,
     `SELECT * FROM tr_project WHERE ${LIVE} ORDER BY iSortOrder`,
@@ -67,16 +64,16 @@ export async function loadDocument(): Promise<PortfolioDocument> {
     `SELECT * FROM tr_skill WHERE ${LIVE} ORDER BY iSortOrder`,
     `SELECT * FROM tr_social_link WHERE ${LIVE} ORDER BY iSortOrder`,
     `SELECT szMediaId, szFileName, szMimeType, szExternalUrl FROM ms_media WHERE ${LIVE} ORDER BY dtmCreatedAt DESC`,
-  ], "read");
+  ]);
 
-  const p = profileRows.rows[0];
+  const p = profileRows[0];
   const textsBySection = new Map<string, Record<string, string>>();
-  for (const r of textRows.rows) {
+  for (const r of textRows) {
     const map = textsBySection.get(str(r.szSectionId)) ?? {};
     map[str(r.szTextKey)] = str(r.szValue);
     textsBySection.set(str(r.szSectionId), map);
   }
-  const sectionsByKey = new Map(sectionRows.rows.map((r) => [str(r.szSectionKey), r]));
+  const sectionsByKey = new Map(sectionRows.map((r) => [str(r.szSectionKey), r]));
 
   const children = <T>(rows: Row[], map: (r: Row) => T) => {
     const out = new Map<string, T[]>();
@@ -87,13 +84,13 @@ export async function loadDocument(): Promise<PortfolioDocument> {
     }
     return out;
   };
-  const images = children(imgRows.rows, (r) => ({ id: str(r.szProjectImageId), mediaId: str(r.szMediaId) }));
-  const techs = children(ptRows.rows, (r) => ({ id: str(r.szProjectTechnologyId), technologyId: str(r.szTechnologyId) }));
-  const links = children(linkRows.rows, (r) => ({
+  const images = children(imgRows, (r) => ({ id: str(r.szProjectImageId), mediaId: str(r.szMediaId) }));
+  const techs = children(ptRows, (r) => ({ id: str(r.szProjectTechnologyId), technologyId: str(r.szTechnologyId) }));
+  const links = children(linkRows, (r) => ({
     id: str(r.szProjectLinkId), label: str(r.szLabel), url: str(r.szUrl),
     iconKey: strOrNull(r.szIconKey), iconMediaId: strOrNull(r.szIconMediaId),
   }));
-  const details = children(detailRows.rows, (r) => ({ id: str(r.szProjectDetailId), heading: str(r.szHeading), body: str(r.szBody) }));
+  const details = children(detailRows, (r) => ({ id: str(r.szProjectDetailId), heading: str(r.szHeading), body: str(r.szBody) }));
 
   const period = (r: Row) => ({
     startDate: str(r.szStartDate), endDate: str(r.szEndDate), isCurrent: bool(r.bIsCurrent), periodNote: str(r.szPeriodNote),
@@ -120,40 +117,40 @@ export async function loadDocument(): Promise<PortfolioDocument> {
         texts: (r && textsBySection.get(str(r.szSectionId))) || {},
       };
     }),
-    organizations: orgRows.rows.map((r) => ({
+    organizations: orgRows.map((r) => ({
       id: str(r.szOrganizationId), isActive: bool(r.bIsActive), name: str(r.szName),
       websiteUrl: str(r.szWebsiteUrl), logoMediaId: strOrNull(r.szLogoMediaId),
     })),
-    employmentTypes: empRows.rows.map((r) => ({ id: str(r.szEmploymentTypeId), isActive: bool(r.bIsActive), name: str(r.szName) })),
-    technologies: techRows.rows.map((r) => ({
+    employmentTypes: empRows.map((r) => ({ id: str(r.szEmploymentTypeId), isActive: bool(r.bIsActive), name: str(r.szName) })),
+    technologies: techRows.map((r) => ({
       id: str(r.szTechnologyId), isActive: bool(r.bIsActive), name: str(r.szName),
       iconKey: strOrNull(r.szIconKey), iconMediaId: strOrNull(r.szIconMediaId),
     })),
-    experiences: expRows.rows.map((r) => ({
+    experiences: expRows.map((r) => ({
       id: str(r.szExperienceId), isActive: bool(r.bIsActive), organizationId: str(r.szOrganizationId),
       employmentTypeId: strOrNull(r.szEmploymentTypeId), roleTitle: str(r.szRoleTitle), description: str(r.szDescription),
       ...period(r),
     })),
-    educations: eduRows.rows.map((r) => ({
+    educations: eduRows.map((r) => ({
       id: str(r.szEducationId), isActive: bool(r.bIsActive), organizationId: str(r.szOrganizationId), degree: str(r.szDegree),
       ...period(r),
     })),
-    projects: projRows.rows.map((r) => {
+    projects: projRows.map((r) => {
       const pid = str(r.szProjectId);
       return {
         id: pid, isActive: bool(r.bIsActive), title: str(r.szTitle), summary: str(r.szSummary),
         images: images.get(pid) ?? [], technologies: techs.get(pid) ?? [], links: links.get(pid) ?? [], details: details.get(pid) ?? [],
       };
     }),
-    skills: skillRows.rows.map((r) => ({
+    skills: skillRows.map((r) => ({
       id: str(r.szSkillId), isActive: bool(r.bIsActive), technologyId: str(r.szTechnologyId),
       certificateMediaId: strOrNull(r.szCertificateMediaId),
     })),
-    socialLinks: socialRows.rows.map((r) => ({
+    socialLinks: socialRows.map((r) => ({
       id: str(r.szSocialLinkId), isActive: bool(r.bIsActive), displayName: str(r.szDisplayName), url: str(r.szUrl),
       iconKey: strOrNull(r.szIconKey), iconMediaId: strOrNull(r.szIconMediaId),
     })),
-    media: mediaRows.rows.map(rowToMedia),
+    media: mediaRows.map(rowToMedia),
   };
 }
 
@@ -168,7 +165,7 @@ function rowToMedia(r: Row): MediaItem {
 interface TableRow {
   id: string;
   isActive: boolean;
-  values: Record<string, InValue>;
+  values: Record<string, SqlValue>;
 }
 
 interface TableSync {
@@ -183,37 +180,40 @@ interface TableSync {
 /**
  * Builds statements that make `table` match `rows`:
  *   - soft-delete (bIsDeleted = 1) rows that disappeared,
- *   - upsert the rest; audit columns only change when a value really changed.
+ *   - upsert the rest in one multi-row statement; audit columns only change
+ *     when a value really changed.
  */
-async function syncStatements(spec: TableSync, actor: string, now: string): Promise<InStatement[]> {
-  const out: InStatement[] = [];
+async function syncStatements(spec: TableSync, actor: string, now: string): Promise<Statement[]> {
+  const out: Statement[] = [];
   if (spec.deleteMissing) {
     const keep = new Set(spec.rows.map((r) => r.id));
     const existing = await select(`SELECT ${spec.pk} AS id FROM ${spec.table} WHERE bIsDeleted = 0`);
     const gone = existing.map((r) => str(r.id)).filter((id) => !keep.has(id));
-    for (const id of gone) {
+    if (gone.length) {
       out.push({
-        sql: `UPDATE ${spec.table} SET bIsDeleted = 1, dtmLastUpdatedAt = ?, szUpdatedBy = ? WHERE ${spec.pk} = ?`,
-        args: [now, actor, id],
+        sql: `UPDATE ${spec.table} SET bIsDeleted = 1, dtmLastUpdatedAt = ?, szUpdatedBy = ? WHERE ${spec.pk} IN (${gone.map(() => "?").join(", ")})`,
+        args: [now, actor, ...gone],
       });
     }
   }
+  if (spec.rows.length === 0) return out;
 
   const cols = [spec.pk, ...spec.columns, "bIsActive", "bIsDeleted", "dtmCreatedAt", "szCreatedBy", "dtmLastUpdatedAt", "szUpdatedBy"];
   const tracked = [...spec.columns, "bIsActive"];
-  const sql =
-    `INSERT INTO ${spec.table} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")}) ` +
-    `ON CONFLICT (${spec.pk}) DO UPDATE SET ` +
-    `${tracked.map((c) => `${c} = excluded.${c}`).join(", ")}, bIsDeleted = 0, ` +
-    `dtmLastUpdatedAt = excluded.dtmLastUpdatedAt, szUpdatedBy = excluded.szUpdatedBy ` +
-    `WHERE ${spec.table}.bIsDeleted <> 0 OR ${tracked.map((c) => `${spec.table}.${c} IS NOT excluded.${c}`).join(" OR ")}`;
-
-  for (const row of spec.rows) {
-    out.push({
-      sql,
-      args: [row.id, ...spec.columns.map((c) => row.values[c] ?? null), b(row.isActive), 0, now, actor, now, actor],
-    });
-  }
+  // MySQL applies the assignments left to right and later ones see earlier
+  // results, so the audit columns are decided first, while the tracked columns
+  // still hold their stored values. `<=>` is the NULL-safe comparison.
+  const changed = `(bIsDeleted <> 0 OR ${tracked.map((c) => `NOT (${c} <=> VALUES(${c}))`).join(" OR ")})`;
+  const placeholders = `(${cols.map(() => "?").join(", ")})`;
+  out.push({
+    sql:
+      `INSERT INTO ${spec.table} (${cols.join(", ")}) VALUES ${spec.rows.map(() => placeholders).join(", ")} ` +
+      `ON DUPLICATE KEY UPDATE ` +
+      `dtmLastUpdatedAt = IF(${changed}, VALUES(dtmLastUpdatedAt), dtmLastUpdatedAt), ` +
+      `szUpdatedBy = IF(${changed}, VALUES(szUpdatedBy), szUpdatedBy), ` +
+      `${tracked.map((c) => `${c} = VALUES(${c})`).join(", ")}, bIsDeleted = 0`,
+    args: spec.rows.flatMap((row) => [row.id, ...spec.columns.map((c) => row.values[c] ?? null), b(row.isActive), 0, now, actor, now, actor]),
+  });
   return out;
 }
 
@@ -239,7 +239,7 @@ export async function saveDocument(doc: PortfolioDocument, actor: string): Promi
       })),
   );
 
-  const projectChildren = <T extends { id: string }>(pick: (p: PortfolioDocument["projects"][number]) => T[], values: (c: T) => Record<string, InValue>) =>
+  const projectChildren = <T extends { id: string }>(pick: (p: PortfolioDocument["projects"][number]) => T[], values: (c: T) => Record<string, SqlValue>) =>
     doc.projects.flatMap((p) => pick(p).map((c, i) => ({ id: c.id, isActive: true, values: { szProjectId: p.id, iSortOrder: i, ...values(c) } })));
 
   const specs: TableSync[] = [
@@ -336,8 +336,8 @@ export async function saveDocument(doc: PortfolioDocument, actor: string): Promi
     },
   ];
 
-  const statements: InStatement[] = [];
-  for (const spec of specs) statements.push(...(await syncStatements(spec, actor, now)));
+  // Reads run concurrently; the writes keep the order above (parents before children).
+  const statements = (await Promise.all(specs.map((spec) => syncStatements(spec, actor, now)))).flat();
   await writeBatch(statements);
 }
 
@@ -376,8 +376,7 @@ export async function getLatestPublish(): Promise<(PublishRecord & { doc: Portfo
 export async function listPublishes(limit = 20): Promise<PublishRecord[]> {
   const rows = await select(
     `SELECT szPublishId, szContentHash, szNote, dtmCreatedAt, szCreatedBy FROM tr_publish_history
-     WHERE bIsDeleted = 0 ORDER BY dtmCreatedAt DESC LIMIT ?`,
-    [limit],
+     WHERE bIsDeleted = 0 ORDER BY dtmCreatedAt DESC LIMIT ${Math.max(1, Math.min(200, Math.trunc(limit)))}`,
   );
   return rows.map(toPublishRecord);
 }
@@ -417,8 +416,7 @@ export async function getMediaContent(id: string): Promise<{ mimeType: string; f
   // Soft-deleted media is still served: older published snapshots may reference it.
   const [r] = await select(`SELECT szMimeType, szFileName, binContent FROM ms_media WHERE szMediaId = ? AND binContent IS NOT NULL`, [id]);
   if (!r) return null;
-  const content = r.binContent as ArrayBuffer;
-  return { mimeType: str(r.szMimeType), fileName: str(r.szFileName), content: new Uint8Array(content) };
+  return { mimeType: str(r.szMimeType), fileName: str(r.szFileName), content: new Uint8Array(r.binContent as Buffer) };
 }
 
 export async function softDeleteMedia(id: string, actor: string): Promise<void> {

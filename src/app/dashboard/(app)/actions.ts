@@ -2,7 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { db, writeBatch } from "@/lib/db/client";
+import { query, writeBatch } from "@/lib/db/client";
 import { hashPassword, validatePasswordStrength, verifyPassword } from "@/lib/auth/password";
 import { logout, requireUser } from "@/lib/auth/session";
 import { DRAFT_TAG, PUBLISHED_TAG, PUBLISH_HISTORY_TAG } from "@/lib/content/queries";
@@ -160,7 +160,7 @@ export async function deleteMediaAction(mediaId: string): Promise<ActionResult> 
 // -----------------------------------------------------------------------------
 export async function changePasswordAction(current: string, next: string): Promise<ActionResult> {
   const user = await requireUser();
-  const row = (await db().execute({ sql: "SELECT szPasswordHash FROM ms_user WHERE szUserId = ?", args: [user.userId] })).rows[0];
+  const row = (await query("SELECT szPasswordHash FROM ms_user WHERE szUserId = ?", [user.userId]))[0];
   if (!row || !(await verifyPassword(String(current), String(row.szPasswordHash)))) {
     return { ok: false, error: "Current password is incorrect." };
   }

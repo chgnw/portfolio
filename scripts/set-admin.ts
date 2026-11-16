@@ -5,7 +5,7 @@
  *   npm run admin:set -- you@example.com 'A-Strong-Passw0rd'
  *   (or set ADMIN_EMAIL / ADMIN_PASSWORD in .env.local and run without args)
  */
-import { db, writeBatch } from "../src/lib/db/client";
+import { closeDb, query, writeBatch } from "../src/lib/db/client";
 import { newId } from "../src/lib/ids";
 import { hashPassword, validatePasswordStrength } from "../src/lib/auth/password";
 import { loadEnv } from "./env";
@@ -18,11 +18,11 @@ export async function upsertAdmin(email: string, password: string, displayName =
   const hash = await hashPassword(password);
   const now = new Date().toISOString();
 
-  const existing = await db().execute({ sql: "SELECT szUserId FROM ms_user WHERE szEmail = ? AND bIsDeleted = 0", args: [normalized] });
-  const others = await db().execute({ sql: "SELECT COUNT(*) AS n FROM ms_user WHERE szEmail <> ? AND bIsDeleted = 0 AND bIsActive = 1", args: [normalized] });
+  const existing = await query("SELECT szUserId FROM ms_user WHERE szEmail = ? AND bIsDeleted = 0", [normalized]);
+  const others = await query("SELECT COUNT(*) AS n FROM ms_user WHERE szEmail <> ? AND bIsDeleted = 0 AND bIsActive = 1", [normalized]);
 
-  if (existing.rows[0]) {
-    const userId = String(existing.rows[0].szUserId);
+  if (existing[0]) {
+    const userId = String(existing[0].szUserId);
     await writeBatch([
       { sql: "UPDATE ms_user SET szPasswordHash = ?, bIsActive = 1, dtmLastUpdatedAt = ?, szUpdatedBy = 'CLI' WHERE szUserId = ?", args: [hash, now, userId] },
       // A password reset signs out every existing session.
@@ -37,7 +37,7 @@ export async function upsertAdmin(email: string, password: string, displayName =
     }]);
     console.log(`✔ admin account created for ${normalized}`);
   }
-  if (Number(others.rows[0].n) > 0) {
+  if (Number(others[0].n) > 0) {
     console.warn("⚠ other active accounts exist in ms_user — the dashboard is meant for a single owner.");
   }
 }
@@ -53,6 +53,7 @@ if (process.argv[1]?.endsWith("set-admin.ts")) {
     .then(() => upsertAdmin(email, password, process.env.ADMIN_NAME))
     .catch((err) => {
       console.error(err instanceof Error ? err.message : err);
-      process.exit(1);
-    });
+      process.exitCode = 1;
+    })
+    .finally(closeDb);
 }

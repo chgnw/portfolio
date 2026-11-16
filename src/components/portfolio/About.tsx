@@ -1,54 +1,59 @@
 import { Img } from "./Img";
+import { SectionHeading } from "./SectionHeading";
 import { SmartLink } from "./SmartLink";
 import type { SectionProps } from "./types";
 
-const Card = ({ logo, alt, title, titleUrl, children }: { logo: string; alt: string; title: string; titleUrl: string | null; children: React.ReactNode }) => (
-  <div className="w-full max-w-md min-h-[9rem] flex items-center gap-6 p-5 rounded-lg glass-effect">
-    <div className="relative w-20 h-20 flex-shrink-0">
-      <Img src={logo} alt={alt} fill sizes="80px" className="object-contain p-1" />
+const Entry = ({ logo, alt, title, titleUrl, period, children }: {
+  logo: string; alt: string; title: string; titleUrl: string | null; period: string; children: React.ReactNode;
+}) => (
+  <li className="glass-effect flex gap-4 rounded-2xl p-5 transition duration-200 hover:border-foreground/20">
+    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#f6f8fc] ring-1 ring-foreground/10">
+      <Img src={logo} alt={alt} fill sizes="56px" className="object-contain p-1.5" />
     </div>
-    <div className="text-left">
-      <h4 className="text-xl font-bold">
-        <SmartLink href={titleUrl} className={titleUrl ? "hover:text-primary transition-colors" : undefined}>{title}</SmartLink>
+    <div className="min-w-0 text-left">
+      <h4 className="font-display text-lg font-semibold leading-snug">
+        <SmartLink href={titleUrl} className={titleUrl ? "transition-colors hover:text-primary" : undefined}>{title}</SmartLink>
       </h4>
       {children}
+      {period && <p className="mt-2 text-xs font-medium uppercase tracking-wider text-muted">{period}</p>}
     </div>
-  </div>
+  </li>
+);
+
+const Column = ({ heading, empty, isEmpty, children }: { heading: string; empty: string; isEmpty: boolean; children: React.ReactNode }) => (
+  <section>
+    <h3 className="eyebrow mb-4 text-left">{heading}</h3>
+    {isEmpty ? <p className="text-left italic text-muted">{empty}</p> : <ul className="space-y-4">{children}</ul>}
+  </section>
 );
 
 export const About = ({ view }: SectionProps) => {
   const t = view.texts.about;
   return (
-    <div className="max-w-5xl mx-auto p-4 text-center">
-      <h2 className="text-4xl md:text-5xl font-bold mb-4">{t.heading}</h2>
-      <p className="w-full mx-auto mb-16 text-xl text-foreground/80 whitespace-pre-line">{view.profile.aboutDescription}</p>
+    <div className="mx-auto max-w-5xl">
+      <SectionHeading title={t.heading} />
+      <p className="mx-auto mb-14 max-w-3xl text-center text-lg leading-relaxed text-muted whitespace-pre-line">{view.profile.aboutDescription}</p>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-y-12 md:gap-x-16">
-        <div className="flex flex-col items-center space-y-8">
-          <h3 className="text-3xl font-semibold text-foreground mb-4">{t.educationHeading}</h3>
-          {view.educations.length === 0 && <p className="text-foreground/60 italic">{t.educationEmpty}</p>}
+      <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:gap-8">
+        <Column heading={t.educationHeading} empty={t.educationEmpty} isEmpty={view.educations.length === 0}>
           {view.educations.map((edu) => (
-            <Card key={edu.id} logo={edu.logoUrl} alt={`${edu.institution} logo`} title={edu.institution} titleUrl={edu.institutionUrl}>
-              <p className="text-md text-foreground/90">{edu.degree}</p>
-              {edu.period && <p className="text-sm text-foreground/70">{edu.period}</p>}
-            </Card>
+            <Entry key={edu.id} logo={edu.logoUrl} alt={`${edu.institution} logo`} title={edu.institution} titleUrl={edu.institutionUrl} period={edu.period}>
+              <p className="mt-0.5 text-muted">{edu.degree}</p>
+            </Entry>
           ))}
-        </div>
+        </Column>
 
-        <div className="flex flex-col items-center space-y-8">
-          <h3 className="text-3xl font-semibold text-foreground mb-4">{t.experienceHeading}</h3>
-          {view.experiences.length === 0 && <p className="text-foreground/60 italic">{t.experienceEmpty}</p>}
+        <Column heading={t.experienceHeading} empty={t.experienceEmpty} isEmpty={view.experiences.length === 0}>
           {view.experiences.map((exp) => (
-            <Card key={exp.id} logo={exp.logoUrl} alt={`${exp.company} logo`} title={exp.company} titleUrl={exp.companyUrl}>
-              <p className="text-md text-foreground/90">
+            <Entry key={exp.id} logo={exp.logoUrl} alt={`${exp.company} logo`} title={exp.company} titleUrl={exp.companyUrl} period={exp.period}>
+              <p className="mt-0.5 text-muted">
                 {exp.role}
-                {exp.employmentType && <> - <span className="italic">{exp.employmentType}</span></>}
+                {exp.employmentType && <span className="ml-2 rounded-full bg-foreground/10 px-2 py-0.5 text-xs text-muted">{exp.employmentType}</span>}
               </p>
-              {exp.period && <p className="text-sm text-foreground/70">{exp.period}</p>}
-              {exp.description && <p className="text-sm text-foreground/70 mt-2 whitespace-pre-line">{exp.description}</p>}
-            </Card>
+              {exp.description && <p className="mt-2 text-sm leading-relaxed text-muted whitespace-pre-line">{exp.description}</p>}
+            </Entry>
           ))}
-        </div>
+        </Column>
       </div>
     </div>
   );

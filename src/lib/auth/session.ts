@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { db, writeBatch } from "@/lib/db/client";
+import { query, queryAll, writeBatch } from "@/lib/db/client";
 import { newId } from "@/lib/ids";
 import { DUMMY_HASH, verifyPassword } from "./password";
 
@@ -37,18 +37,18 @@ export async function login(emailInput: string, password: string): Promise<Login
   const { ip, userAgent } = await clientInfo();
   const since = new Date(Date.now() - LOCKOUT_WINDOW_MS).toISOString();
 
-  const [byEmail, byIp] = await db().batch([
+  const [byEmail, byIp] = await queryAll([
     { sql: "SELECT COUNT(*) AS n FROM tr_login_attempt WHERE szEmail = ? AND bIsSuccess = 0 AND dtmCreatedAt > ?", args: [email, since] },
     { sql: "SELECT COUNT(*) AS n FROM tr_login_attempt WHERE szIpAddress = ? AND bIsSuccess = 0 AND dtmCreatedAt > ?", args: [ip, since] },
-  ], "read");
-  if (Number(byEmail.rows[0].n) >= MAX_FAILURES_PER_EMAIL || Number(byIp.rows[0].n) >= MAX_FAILURES_PER_IP) {
+  ]);
+  if (Number(byEmail[0].n) >= MAX_FAILURES_PER_EMAIL || Number(byIp[0].n) >= MAX_FAILURES_PER_IP) {
     return { ok: false, error: "Too many failed attempts. Try again in 15 minutes." };
   }
 
-  const userRow = (await db().execute({
-    sql: "SELECT szUserId, szPasswordHash FROM ms_user WHERE szEmail = ? AND bIsDeleted = 0 AND bIsActive = 1",
-    args: [email],
-  })).rows[0];
+  const userRow = (await query(
+    "SELECT szUserId, szPasswordHash FROM ms_user WHERE szEmail = ? AND bIsDeleted = 0 AND bIsActive = 1",
+    [email],
+  ))[0];
   // Always run bcrypt so timing doesn't reveal whether the email exists.
   const valid = await verifyPassword(password, userRow ? String(userRow.szPasswordHash) : DUMMY_HASH);
   const success = Boolean(userRow) && valid;
@@ -91,13 +91,13 @@ export async function login(emailInput: string, password: string): Promise<Login
 export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token || token.length > 200) return null;
-  const row = (await db().execute({
-    sql: `SELECT s.szSessionId, u.szUserId, u.szEmail, u.szDisplayName
-          FROM tr_user_session s JOIN ms_user u ON u.szUserId = s.szUserId
-          WHERE s.szTokenHash = ? AND s.dtmRevokedAt IS NULL AND s.bIsDeleted = 0 AND s.bIsActive = 1
-            AND s.dtmExpiresAt > ? AND u.bIsDeleted = 0 AND u.bIsActive = 1`,
-    args: [sha256(token), new Date().toISOString()],
-  })).rows[0];
+  const row = (await query(
+    `SELECT s.szSessionId, u.szUserId, u.szEmail, u.szDisplayName
+     FROM tr_user_session s JOIN ms_user u ON u.szUserId = s.szUserId
+     WHERE s.szTokenHash = ? AND s.dtmRevokedAt IS NULL AND s.bIsDeleted = 0 AND s.bIsActive = 1
+       AND s.dtmExpiresAt > ? AND u.bIsDeleted = 0 AND u.bIsActive = 1`,
+    [sha256(token), new Date().toISOString()],
+  ))[0];
   if (!row) return null;
   return {
     sessionId: String(row.szSessionId),

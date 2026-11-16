@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FiX } from "react-icons/fi";
 import { newId } from "@/lib/ids";
 import { useEditor } from "./EditorContext";
-import { Card, Field, inputCls, TextInput } from "./fields";
+import { Field, inputCls, TextInput, Toggle } from "./fields";
 import { MediaPicker } from "./MediaPicker";
 import { IconPicker } from "./IconPicker";
 
@@ -26,7 +26,7 @@ export function OrganizationPicker({ value, onChange, label }: { value: string; 
     });
 
   return (
-    <Card className="space-y-4">
+    <div className="space-y-4 rounded-lg border border-slate-800 bg-slate-950/40 p-4">
       <Field label={label}>
         {(id) => (
           <select id={id} className={inputCls} value={org ? value : ""} onChange={(e) => {
@@ -52,7 +52,7 @@ export function OrganizationPicker({ value, onChange, label }: { value: string; 
           <MediaPicker label="Logo" value={org.logoMediaId} onChange={(logoMediaId) => patch({ logoMediaId })} />
         </>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -152,7 +152,7 @@ export function TechnologyEditor({ value, onChange }: { value: string; onChange:
       if (t) Object.assign(t, p);
     });
   return (
-    <Card className="space-y-4">
+    <div className="space-y-4 rounded-lg border border-slate-800 bg-slate-950/40 p-4">
       <Field label="Technology" hint="Technologies are shared with project tech stacks.">
         {(id) => (
           <select id={id} className={inputCls} value={tech ? value : ""} onChange={(e) => {
@@ -174,6 +174,28 @@ export function TechnologyEditor({ value, onChange }: { value: string; onChange:
           <IconPicker label="Icon" value={{ iconKey: tech.iconKey, iconMediaId: tech.iconMediaId }} onChange={(v) => patch(v)} />
         </>
       )}
-    </Card>
+    </div>
+  );
+}
+
+export interface Period {
+  startDate: string;
+  endDate: string;
+  isCurrent: boolean;
+  periodNote: string;
+}
+
+export function PeriodFields({ value, onChange }: { value: Period; onChange: (patch: Partial<Period>) => void }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <TextInput label="Start" value={value.startDate} placeholder="YYYY or YYYY-MM" maxLength={7} onChange={(startDate) => onChange({ startDate })} />
+      {value.isCurrent ? (
+        <div className="flex items-end pb-2 text-sm text-slate-400">Ongoing — shows the “Present” label</div>
+      ) : (
+        <TextInput label="End" value={value.endDate} placeholder="YYYY or YYYY-MM" maxLength={7} onChange={(endDate) => onChange({ endDate })} />
+      )}
+      <Toggle label="Ongoing" checked={value.isCurrent} onChange={(isCurrent) => onChange({ isCurrent })} />
+      <TextInput label="Note (optional)" value={value.periodNote} placeholder="e.g. Expected Jan. 2026" onChange={(periodNote) => onChange({ periodNote })} />
+    </div>
   );
 }
