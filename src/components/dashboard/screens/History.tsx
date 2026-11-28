@@ -26,20 +26,20 @@ export function HistoryList() {
         <ol className="space-y-2">
           {history.map((h, i) => (
             <li key={h.id}>
-              <Link href={`/dashboard/history/${h.id}`} className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3 transition hover:border-slate-600">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold tabular-nums text-slate-300">v{history.length - i}</span>
+              <Link href={`/dashboard/history/${h.id}`} className="flex items-center gap-3 rounded-xl border border-line bg-raised px-4 py-3 transition hover:border-ink/30">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sand text-xs font-semibold tabular-nums text-ink-soft">v{history.length - i}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-slate-100">{formatDateTime(h.publishedAt)}</span>
-                  <span className="block truncate text-xs text-slate-500">{h.note || "No note"}</span>
+                  <span className="block text-sm font-medium text-ink">{formatDateTime(h.publishedAt)}</span>
+                  <span className="block truncate text-xs text-muted">{h.note || "No note"}</span>
                 </span>
                 {i === 0 && <Badge tone="success">Live</Badge>}
-                <FiChevronRight className="text-slate-500" />
+                <FiChevronRight className="text-muted" />
               </Link>
             </li>
           ))}
         </ol>
       )}
-      {history.length >= 30 && <p className="mt-3 text-xs text-slate-500">Showing the 30 most recent versions.</p>}
+      {history.length >= 30 && <p className="mt-3 text-xs text-muted">Showing the 30 most recent versions.</p>}
     </div>
   );
 }
@@ -99,14 +99,14 @@ export function HistoryDetail() {
         description={record ? `Published ${formatDateTime(record.publishedAt)}${record.note ? ` — “${record.note}”` : ""}` : undefined} />
       <div className="space-y-5">
         <Card title="Compared with your draft" description="What restoring this version would change in the draft you are working on.">
-          {!version ? <p className="text-sm text-slate-500">Loading version…</p>
-            : groups.length === 0 ? <p className="text-sm italic text-slate-500">Identical to your current draft.</p>
+          {!version ? <p className="text-sm text-muted">Loading version…</p>
+            : groups.length === 0 ? <p className="text-sm italic text-muted">Identical to your current draft.</p>
               : <ChangeList groups={groups} />}
         </Card>
         <Card title="Restore" description="Uploaded files are not versioned: the media library stays as it is today.">
           <Button variant="primary" disabled={!version || groups.length === 0} onClick={() => { void restore(); }}><FiRotateCcw /> Restore into draft</Button>
         </Card>
-        {record && <p className="text-xs text-slate-500">Version id {record.id}</p>}
+        {record && <p className="text-xs text-muted">Version id {record.id}</p>}
       </div>
     </div>
   );

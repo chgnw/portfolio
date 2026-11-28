@@ -23,8 +23,8 @@ async function getView() {
 export async function generateMetadata(): Promise<Metadata> {
   const view = await getView();
   return {
-    title: view?.texts.global.metaTitle ?? "Portfolio",
-    description: view?.texts.global.metaDescription,
+    title: view ? `${view.profile.fullName} · ${view.profile.jobTitle}` : "Portfolio",
+    description: view?.profile.shortBio,
   };
 }
 
@@ -32,14 +32,14 @@ export default async function PortfolioPage() {
   const view = await getView();
   if (!view) {
     return (
-      <main className="portfolio-bg flex items-center justify-center p-8 text-center">
+      <main className="flex min-h-screen items-center justify-center bg-paper p-8 text-center">
         <div>
-          <h1 className="text-3xl font-bold mb-2">Portfolio coming soon</h1>
-          <p className="text-foreground/70">Nothing has been published yet.</p>
+          <h1 className="display mb-3 text-4xl">Portfolio coming soon</h1>
+          <p className="text-ink-soft">Nothing has been published yet.</p>
         </div>
       </main>
     );
   }
   const icons = await renderIcons(collectIconKeys(view));
-  return <PortfolioView view={view} icons={icons} enableDashboardShortcut trackVisit />;
+  return <PortfolioView view={view} icons={icons} enableDashboardShortcut />;
 }

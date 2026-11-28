@@ -21,7 +21,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       initialSavedHash={draft.hash}
       initialPublished={published}
       initialHistory={history}
-      user={{ email: user.email, displayName: user.displayName }}
+      user={{ username: user.username }}
     >
       {children}
     </DashboardShell>

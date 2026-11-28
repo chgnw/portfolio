@@ -47,7 +47,7 @@ export interface EditorApi {
   /** What visitors currently see (null until the first publish). */
   published: { doc: PortfolioDocument; hash: string; publishedAt: string } | null;
   history: PublishRecord[];
-  user: { email: string; displayName: string };
+  user: { username: string };
 }
 
 export const EditorContext = createContext<EditorApi | null>(null);

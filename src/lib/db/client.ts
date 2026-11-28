@@ -1,18 +1,8 @@
-import fs from "node:fs";
 import mysql, { type Pool, type PoolConnection, type PoolOptions } from "mysql2/promise";
 
 /**
- * MySQL / MariaDB client (mysql2 connection pool).
- *
- * Configure with either
- *   DATABASE_URL=mysql://user:password@host:3306/database   (URL-encode special characters)
- * or the discrete variables DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME.
- *
- * Optional:
- *   DATABASE_SSL=true          encrypt the connection and verify the server certificate
- *   DATABASE_SSL=skip-verify   encrypt without verifying (self-signed certificates)
- *   DATABASE_SSL_CA=/path/ca.pem  CA used to verify the server certificate
- *   DATABASE_POOL_SIZE=5
+ * MySQL / MariaDB client (mysql2 connection pool), configured with
+ *   DB_HOST, DB_PORT (default 3306), DB_USER, DB_PASSWORD, DB_NAME.
  *
  * No `server-only` import here so CLI scripts (tsx) can reuse it.
  */
@@ -25,51 +15,21 @@ declare global {
 }
 
 function connectionOptions(): PoolOptions {
-  const url = process.env.DATABASE_URL;
-  let options: PoolOptions;
-  if (url) {
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch {
-      throw new Error("DATABASE_URL is not a valid URL. Expected mysql://user:password@host:3306/database");
-    }
-    if (!/^(mysql|mariadb):$/.test(parsed.protocol)) {
-      throw new Error(`DATABASE_URL must start with mysql:// (got ${parsed.protocol}//)`);
-    }
-    options = {
-      host: parsed.hostname,
-      port: parsed.port ? Number(parsed.port) : 3306,
-      user: decodeURIComponent(parsed.username),
-      password: decodeURIComponent(parsed.password),
-      database: decodeURIComponent(parsed.pathname.replace(/^\//, "")),
-    };
-  } else if (process.env.DB_HOST) {
-    options = {
-      host: process.env.DB_HOST,
-      port: process.env.DB_PORT ? Number(process.env.DB_PORT) : 3306,
-      user: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      database: process.env.DB_NAME,
-    };
-  } else {
-    throw new Error("Database is not configured. Set DATABASE_URL (mysql://user:password@host:3306/database) in .env.local");
+  const { DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME } = process.env;
+  const missing = Object.entries({ DB_HOST, DB_USER, DB_NAME }).filter(([, v]) => !v).map(([k]) => k);
+  if (missing.length) throw new Error(`Database is not configured: set ${missing.join(", ")} in the .env file.`);
+  if (/[/:]/.test(DB_HOST!)) {
+    throw new Error(`DB_HOST must be only the IP address or host name (e.g. 100.118.98.56), without http:// or a slash. Got "${DB_HOST}".`);
   }
-  if (!options.database) throw new Error("The database name is missing from the database configuration.");
-
-  const sslMode = (process.env.DATABASE_SSL ?? "").toLowerCase();
-  if (sslMode === "true" || sslMode === "skip-verify" || process.env.DATABASE_SSL_CA) {
-    options.ssl = {
-      rejectUnauthorized: sslMode !== "skip-verify",
-      ...(process.env.DATABASE_SSL_CA ? { ca: fs.readFileSync(process.env.DATABASE_SSL_CA, "utf8") } : {}),
-    };
-  }
-
   return {
-    ...options,
+    host: DB_HOST,
+    port: DB_PORT ? Number(DB_PORT) : 3306,
+    user: DB_USER,
+    password: DB_PASSWORD ?? "",
+    database: DB_NAME,
     charset: "utf8mb4",
     waitForConnections: true,
-    connectionLimit: Number(process.env.DATABASE_POOL_SIZE) || 5,
+    connectionLimit: 5,
     connectTimeout: 10_000,
     enableKeepAlive: true,
     // Audit timestamps are stored as ISO strings, so no driver-side date conversion is needed.

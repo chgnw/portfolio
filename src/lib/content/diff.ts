@@ -1,5 +1,4 @@
-import { SECTION_DEFINITIONS } from "./registry";
-import type { PortfolioDocument } from "./schema";
+import { skillsOf, type PortfolioDocument } from "./schema";
 
 /**
  * Human-readable summary of what differs between two documents, grouped by
@@ -31,12 +30,10 @@ function diffList<T extends { id: string }>(from: T[], to: T[], name: (item: T, 
 }
 
 const orgName = (doc: PortfolioDocument, id: string) => doc.organizations.find((o) => o.id === id)?.name || "Unnamed organization";
-const techName = (doc: PortfolioDocument, id: string) => doc.technologies.find((t) => t.id === id)?.name || "Unnamed technology";
 
 const EMPTY: PortfolioDocument = {
   profile: { id: "PRF-MAIN", fullName: "", jobTitle: "", shortBio: "", aboutDescription: "", cvMediaId: null, cvFileName: "" },
-  sections: [], organizations: [], employmentTypes: [], technologies: [], experiences: [], educations: [], projects: [], skills: [],
-  socialLinks: [], media: [],
+  organizations: [], technologies: [], experiences: [], educations: [], projects: [], socialLinks: [], media: [],
 };
 
 export function diffDocuments(fromDoc: PortfolioDocument | null, to: PortfolioDocument): ChangeGroup[] {
@@ -54,29 +51,21 @@ export function diffDocuments(fromDoc: PortfolioDocument | null, to: PortfolioDo
     changed: Object.keys(profileLabels).filter((k) => !same((from.profile as Record<string, unknown>)[k], (to.profile as Record<string, unknown>)[k])).map((k) => profileLabels[k]),
   });
 
-  const textChanges: string[] = [];
-  for (const def of SECTION_DEFINITIONS) {
-    const a = from.sections.find((s) => s.key === def.key);
-    const b = to.sections.find((s) => s.key === def.key);
-    if (!b) continue;
-    if ((a?.navLabel ?? def.defaultNavLabel) !== b.navLabel && def.key !== "global") textChanges.push(`${def.title} · navbar label`);
-    if ((a?.isActive ?? true) !== b.isActive) textChanges.push(`${def.title} · ${b.isActive ? "now shown" : "now hidden"}`);
-    for (const slot of def.texts) {
-      if ((a?.texts[slot.key] ?? "") !== (b.texts[slot.key] ?? "")) textChanges.push(`${def.title} · ${slot.label}`);
-    }
-  }
-  push("texts", "Texts & sections", "/dashboard/texts", { added: [], removed: [], changed: textChanges });
-
   push("experience", "Experience", "/dashboard/experience",
     diffList(from.experiences, to.experiences, (e, d) => [e.roleTitle || "Untitled role", orgName(d, e.organizationId)].join(" · "), from, to));
   push("education", "Education", "/dashboard/education",
     diffList(from.educations, to.educations, (e, d) => [orgName(d, e.organizationId), e.degree].filter(Boolean).join(" · "), from, to));
   push("projects", "Projects", "/dashboard/projects", diffList(from.projects, to.projects, (p) => p.title || "Untitled project", from, to));
-  push("skills", "Skills", "/dashboard/skills", diffList(from.skills, to.skills, (s, d) => techName(d, s.technologyId), from, to));
+  // A skill is a technology with a Skills position; compare only what the Skills tile shows.
+  const skillTiles = (doc: PortfolioDocument) =>
+    skillsOf(doc).map((t) => ({ id: t.id, name: t.name, iconKey: t.iconKey, iconMediaId: t.iconMediaId, certificateMediaId: t.certificateMediaId, isActive: t.isActive }));
+  push("skills", "Skills", "/dashboard/skills", diffList(skillTiles(from), skillTiles(to), (s) => s.name || "Unnamed skill", from, to));
   push("social", "Social links", "/dashboard/social", diffList(from.socialLinks, to.socialLinks, (s) => s.displayName || s.url || "Unnamed link", from, to));
   push("organizations", "Organizations", "/dashboard/organizations", diffList(from.organizations, to.organizations, (o) => o.name || "Unnamed organization", from, to));
-  push("technologies", "Technologies", "/dashboard/technologies", diffList(from.technologies, to.technologies, (t) => t.name || "Unnamed technology", from, to));
-  push("employment-types", "Employment types", "/dashboard/employment-types", diffList(from.employmentTypes, to.employmentTypes, (e) => e.name || "Unnamed type", from, to));
+  // Skill-only fields are reported under Skills above, not again here.
+  const techEntries = (doc: PortfolioDocument) =>
+    doc.technologies.map((t) => ({ id: t.id, name: t.name, iconKey: t.iconKey, iconMediaId: t.iconMediaId, isActive: t.isActive }));
+  push("technologies", "Technologies", "/dashboard/technologies", diffList(techEntries(from), techEntries(to), (t) => t.name || "Unnamed technology", from, to));
 
   // Media has no order or editable fields: only additions and removals matter.
   const beforeMedia = new Set(from.media.map((m) => m.id));

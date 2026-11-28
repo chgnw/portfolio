@@ -1,18 +1,17 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { FiArrowLeft, FiArrowRight, FiPlus, FiX } from "react-icons/fi";
+import { FiPlus, FiX } from "react-icons/fi";
 import { Icon } from "@/components/icons/Icon";
 import { formatPeriod } from "@/lib/content/view";
-import type {
-  Education, EmploymentType, Experience, Organization, PortfolioDocument, Project, Skill, SocialLink, Technology,
-} from "@/lib/content/schema";
+import { skillsOf, type Education, type Experience, type Organization, type PortfolioDocument, type Project, type SocialLink, type Technology } from "@/lib/content/schema";
 import { newId } from "@/lib/ids";
 import { useEditor } from "./EditorContext";
-import { Card, ListEditor, labelCls, TextArea, TextInput } from "./fields";
+import { Card, Field, inputCls, ListEditor, TextArea, TextInput } from "./fields";
 import { IconPicker } from "./IconPicker";
 import { MediaLibraryModal, MediaPicker, MediaThumb } from "./MediaPicker";
-import { EmploymentTypePicker, OrganizationPicker, PeriodFields, TechnologyEditor, TechnologyTags } from "./masterPickers";
+import { EmploymentTypeInput, OrganizationPicker, PeriodFields, TechnologyTags } from "./masterPickers";
+import { moveItem, useSortable } from "./sortable";
 
 /**
  * Every list-shaped menu (experience, projects, organizations…) is described by
@@ -51,7 +50,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const period = (p: { startDate: string; endDate: string; isCurrent: boolean; periodNote: string }) => formatPeriod(p, "Present");
 
 const techIcon = (t: Technology | undefined, doc: PortfolioDocument) => (
-  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-800 text-xl text-slate-200">
+  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-sand text-xl text-ink">
     <Icon icon={t && (t.iconKey || t.iconMediaId) ? { iconKey: t.iconKey, imageUrl: mediaOf(doc, t.iconMediaId)?.url ?? null } : null} />
   </span>
 );
@@ -67,7 +66,7 @@ const experience: CollectionDef<Experience> = {
   items: (d) => d.experiences,
   write: (d, items) => { d.experiences = items; },
   blank: (d) => ({
-    id: newId("experience"), isActive: true, organizationId: d.organizations[0]?.id ?? "", employmentTypeId: null, roleTitle: "",
+    id: newId("experience"), isActive: true, organizationId: d.organizations[0]?.id ?? "", employmentType: "", roleTitle: "",
     description: "", startDate: "", endDate: "", isCurrent: false, periodNote: "",
   }),
   title: (e) => e.roleTitle || "Untitled role",
@@ -82,7 +81,7 @@ const experience: CollectionDef<Experience> = {
       <Card title="Role" className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <TextInput label="Role title" value={e.roleTitle} placeholder="e.g. Application Developer" maxLength={200} onChange={(roleTitle) => onChange({ roleTitle })} />
-          <EmploymentTypePicker key={e.employmentTypeId ?? "none"} value={e.employmentTypeId} onChange={(employmentTypeId) => onChange({ employmentTypeId })} />
+          <EmploymentTypeInput value={e.employmentType} onChange={(employmentType) => onChange({ employmentType })} />
         </div>
         <TextArea label="Description (optional)" rows={4} value={e.description} placeholder="What did you work on?" maxLength={10000} onChange={(description) => onChange({ description })} />
       </Card>
@@ -123,42 +122,49 @@ const education: CollectionDef<Education> = {
 };
 
 // ----------------------------------------------------------------------------- projects
-type ProjectLink = Project["links"][number];
 type ProjectDetail = Project["details"][number];
 
-function ImagesEditor({ value, onChange }: { value: Project["images"]; onChange: (v: Project["images"]) => void }) {
+/** Screenshots as a grid: drag a thumbnail to reorder (the first is the cover), × removes it. */
+function ImagesEditor({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const { doc } = useEditor();
   const [open, setOpen] = useState(false);
-  const move = (i: number, d: number) => {
-    const j = i + d;
-    if (j < 0 || j >= value.length) return;
-    const next = [...value];
-    [next[i], next[j]] = [next[j], next[i]];
-    onChange(next);
-  };
+  const sortable = useSortable(value.length, (from, to) => onChange(moveItem(value, from, to)));
+  const target = sortable.dragging && sortable.dragging.over !== sortable.dragging.from ? sortable.dragging.over : -1;
   return (
-    <div className="space-y-2">
-      <span className={labelCls}>Screenshots (carousel order)</span>
-      <div className="flex flex-wrap gap-3">
-        {value.map((img, i) => (
-          <div key={img.id} className="rounded-lg border border-slate-800 bg-slate-950/40 p-1">
-            <MediaThumb media={mediaOf(doc, img.mediaId)} className="h-20 w-28" />
-            <div className="mt-1 flex justify-between">
-              <button type="button" aria-label="Move left" disabled={i === 0} onClick={() => move(i, -1)} className="rounded p-1 text-slate-400 hover:text-white disabled:opacity-30"><FiArrowLeft size={12} /></button>
-              <button type="button" aria-label="Remove screenshot" onClick={() => onChange(value.filter((x) => x.id !== img.id))} className="rounded p-1 text-red-400 hover:text-red-300"><FiX size={12} /></button>
-              <button type="button" aria-label="Move right" disabled={i === value.length - 1} onClick={() => move(i, 1)} className="rounded p-1 text-slate-400 hover:text-white disabled:opacity-30"><FiArrowRight size={12} /></button>
-            </div>
-          </div>
-        ))}
-        <button type="button" onClick={() => setOpen(true)}
-          className="flex h-[6.75rem] w-[7.5rem] flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-700 text-xs text-slate-400 transition hover:border-sky-400 hover:text-sky-300">
-          <FiPlus /> Add image
-        </button>
-      </div>
-      {value.length === 0 && <p className="text-xs text-slate-500">No images yet — a placeholder image is shown on the site.</p>}
+    <div>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {value.map((mediaId, i) => {
+          const media = mediaOf(doc, mediaId);
+          return (
+            <li key={`${mediaId}-${i}`} {...sortable.itemProps(i)}
+              className={`relative aspect-[16/10] overflow-hidden rounded-xl bg-sand transition-shadow
+                data-[dragging]:shadow-[0_18px_36px_-14px_rgb(29_28_26/0.5)] ${target === i ? "ring-2 ring-signal ring-offset-2 ring-offset-[var(--color-raised)]" : ""}`}>
+              <button {...sortable.handleProps(i, `Drag screenshot ${i + 1} to reorder`)} className="absolute inset-0 block h-full w-full">
+                {media
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={media.url} alt={media.fileName} draggable={false} className="h-full w-full object-cover object-top" />
+                  : <span className="flex h-full items-center justify-center text-xs text-muted">Missing file</span>}
+              </button>
+              {i === 0 && <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-full bg-paper px-2 py-0.5 text-[11px] font-bold text-ink">Cover</span>}
+              <button type="button" aria-label={`Remove screenshot ${i + 1}`} title="Remove"
+                onClick={() => onChange(value.filter((_, j) => j !== i))}
+                className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/80 text-paper transition-colors hover:bg-ink">
+                <FiX size={12} strokeWidth={2.5} />
+              </button>
+            </li>
+          );
+        })}
+        <li>
+          <button type="button" onClick={() => setOpen(true)}
+            className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-ink/30 text-xs font-medium text-muted transition hover:border-ink/40 hover:text-ink">
+            <FiPlus size={18} /> Add screenshots
+          </button>
+        </li>
+      </ul>
+      {value.length === 0 && <p className="mt-2 text-xs text-muted">No screenshots yet — a placeholder image is shown on the site.</p>}
       {open && (
         <MediaLibraryModal accept="image" onClose={() => setOpen(false)}
-          onSelect={(m) => onChange([...value, { id: newId("projectImage"), mediaId: m.id }])} />
+          onSelect={(m) => onChange([...value, m.id])} />
       )}
     </div>
   );
@@ -168,13 +174,13 @@ const projects: CollectionDef<Project> = {
   slug: "projects",
   singular: "project",
   plural: "Projects",
-  description: "Cards in the Projects section. Visitors click a card to flip it and read the detail sections.",
+  description: "Projects in the Projects section. The first one is featured; visitors open a project to see every screenshot and its details.",
   activeLabel: "Visible on site",
   reorder: true,
   items: (d) => d.projects,
   write: (d, items) => { d.projects = items; },
   blank: () => ({
-    id: newId("project"), isActive: true, title: "", summary: "", images: [], technologies: [], links: [],
+    id: newId("project"), isActive: true, title: "", summary: "", imageMediaIds: [], technologyIds: [], githubUrl: "", liveUrl: "",
     details: [
       { id: newId("projectDetail"), heading: "Background", body: "" },
       { id: newId("projectDetail"), heading: "Process", body: "" },
@@ -182,37 +188,28 @@ const projects: CollectionDef<Project> = {
     ],
   }),
   title: (p) => p.title || "Untitled project",
-  subtitle: (p, d) => [plural(p.images.length, "image"), p.technologies.map((t) => techOf(d, t.technologyId)?.name).filter(Boolean).slice(0, 4).join(", ")].filter(Boolean).join(" · "),
-  thumb: (p, d) => <MediaThumb media={mediaOf(d, p.images[0]?.mediaId ?? null)} className="h-10 w-14" />,
+  subtitle: (p, d) => [plural(p.imageMediaIds.length, "image"), p.technologyIds.map((t) => techOf(d, t)?.name).filter(Boolean).slice(0, 4).join(", ")].filter(Boolean).join(" · "),
+  thumb: (p, d) => <MediaThumb media={mediaOf(d, p.imageMediaIds[0] ?? null)} className="h-10 w-14" />,
   problems: (p) => (p.title.trim() ? [] : ["Give the project a title."]),
   Form: ({ value: p, onChange }) => (
     <>
-      <Card title="Card front" description="What visitors see first." className="space-y-4">
+      <Card title="Summary" description="What visitors see in the project list." className="space-y-4">
         <TextInput label="Title" value={p.title} placeholder="Untitled project" maxLength={200} onChange={(title) => onChange({ title })} />
         <TextArea label="Short description" rows={3} value={p.summary} placeholder="Project description coming soon." maxLength={10000} onChange={(summary) => onChange({ summary })} />
-        <ImagesEditor value={p.images} onChange={(images) => onChange({ images })} />
-        <TechnologyTags value={p.technologies} onChange={(technologies) => onChange({ technologies })} />
       </Card>
-      <Card title="Links" description="Optional. Shown as icons at the bottom of the card (e.g. GitHub, live site).">
-        <ListEditor<ProjectLink>
-          items={p.links}
-          onChange={(links) => onChange({ links })}
-          title={(l) => l.label || l.url}
-          addLabel="Add link"
-          empty="No links."
-          create={() => ({ id: newId("projectLink"), label: "", url: "", iconKey: "fi:FiExternalLink", iconMediaId: null })}
-          renderItem={(l, setLink) => (
-            <>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <TextInput label="Label" value={l.label} placeholder="e.g. GitHub" maxLength={100} onChange={(label) => setLink({ label })} />
-                <TextInput label="URL" value={l.url} placeholder="https://…" onChange={(url) => setLink({ url })} />
-              </div>
-              <IconPicker label="Icon" value={l} onChange={(v) => setLink(v)} />
-            </>
-          )}
-        />
+      <Card title="Screenshots" description="The first one is the cover. Drag to reorder.">
+        <ImagesEditor value={p.imageMediaIds} onChange={(imageMediaIds) => onChange({ imageMediaIds })} />
       </Card>
-      <Card title="Card back" description="Detail sections shown when the card is flipped. Empty sections are skipped.">
+      <Card title="Tech stack" description="Shown under the summary. Technologies are shared with Skills.">
+        <TechnologyTags value={p.technologyIds} onChange={(technologyIds) => onChange({ technologyIds })} />
+      </Card>
+      <Card title="Links" description="Optional. Shown as icons next to the project; leave empty to hide.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextInput label="GitHub repository" value={p.githubUrl} placeholder="https://github.com/…" onChange={(githubUrl) => onChange({ githubUrl })} />
+          <TextInput label="Live website" value={p.liveUrl} placeholder="https://…" onChange={(liveUrl) => onChange({ liveUrl })} />
+        </div>
+      </Card>
+      <Card title="Details" description="Sections shown when a visitor opens the project. Drag to reorder; empty sections are skipped.">
         <ListEditor<ProjectDetail>
           items={p.details}
           onChange={(details) => onChange({ details })}
@@ -233,37 +230,77 @@ const projects: CollectionDef<Project> = {
 };
 
 // ----------------------------------------------------------------------------- skills
-const skills: CollectionDef<Skill> = {
-  slug: "skills",
-  singular: "skill",
-  plural: "Skills",
-  description: "Tiles in the Skills section. Each skill is a technology with an icon and an optional certificate.",
-  activeLabel: "Visible on site",
-  reorder: true,
-  items: (d) => d.skills,
-  write: (d, items) => { d.skills = items; },
-  blank: (d) => {
-    const used = new Set(d.skills.map((s) => s.technologyId));
-    return { id: newId("skill"), isActive: true, technologyId: d.technologies.find((t) => !used.has(t.id))?.id ?? "", certificateMediaId: null };
-  },
-  title: (s, d) => techOf(d, s.technologyId)?.name || "Unnamed skill",
-  subtitle: (s) => (s.certificateMediaId ? "Has a certificate" : ""),
-  thumb: (s, d) => techIcon(techOf(d, s.technologyId), d),
-  problems: (s, d) => {
-    if (!techOf(d, s.technologyId)) return ["Choose a technology."];
-    return d.skills.some((x) => x.id !== s.id && x.technologyId === s.technologyId) ? ["This technology is already listed as a skill."] : [];
-  },
-  Form: ({ value: s, onChange }) => (
+// A skill is a technology with a position in the Skills section (skillOrder),
+// so the skill screens edit the technology itself.
+const blankTechnology = (): Technology => ({
+  id: newId("technology"), isActive: true, name: "", iconKey: null, iconMediaId: null, skillOrder: null, certificateMediaId: null,
+});
+
+function SkillForm({ value: t, onChange }: { value: Technology; onChange: (patch: Partial<Technology>) => void }) {
+  const { doc } = useEditor();
+  // Existing skills edit their technology in place; a new one first picks which technology to add.
+  const isExisting = doc.technologies.some((x) => x.id === t.id && x.skillOrder !== null);
+  const candidates = doc.technologies.filter((x) => x.skillOrder === null);
+  const isNewTechnology = !doc.technologies.some((x) => x.id === t.id);
+  return (
     <>
-      <Card title="Technology" description="The name and icon are shared with project tech stacks.">
-        <TechnologyEditor value={s.technologyId} onChange={(technologyId) => onChange({ technologyId })} />
+      <Card title="Technology" description="The name and icon are shared with project tech stacks." className="space-y-4">
+        {!isExisting && (
+          <Field label="Technology">
+            {(id) => (
+              <select id={id} className={inputCls} value={isNewTechnology ? "__new__" : t.id} onChange={(e) => {
+                const picked = candidates.find((x) => x.id === e.target.value);
+                onChange(picked ? { ...picked } : blankTechnology());
+              }}>
+                {candidates.map((x) => <option key={x.id} value={x.id}>{x.name || "(unnamed)"}</option>)}
+                <option value="__new__">+ New technology…</option>
+              </select>
+            )}
+          </Field>
+        )}
+        <TextInput label="Name" value={t.name} placeholder="e.g. React.js" maxLength={100} onChange={(name) => onChange({ name })} />
+        <IconPicker label="Icon" value={t} onChange={(v) => onChange(v)} />
       </Card>
       <Card title="Certificate">
-        <MediaPicker label="Certificate image (optional)" value={s.certificateMediaId} onChange={(certificateMediaId) => onChange({ certificateMediaId })}
+        <MediaPicker label="Certificate image (optional)" value={t.certificateMediaId} onChange={(certificateMediaId) => onChange({ certificateMediaId })}
           hint="No certificate — the button is hidden" />
       </Card>
     </>
-  ),
+  );
+}
+
+const skills: CollectionDef<Technology> = {
+  slug: "skills",
+  singular: "skill",
+  plural: "Skills",
+  description: "Chips in the Skills section. Each skill is a technology with an icon and an optional certificate.",
+  activeLabel: "Visible on site",
+  activeHint: "Hiding a skill also hides that technology from project tech stacks.",
+  reorder: true,
+  items: (d) => skillsOf(d),
+  write: (d, items) => {
+    for (const item of items) {
+      const existing = d.technologies.find((t) => t.id === item.id);
+      if (!existing) d.technologies.push(item);
+      else if (existing !== item) Object.assign(existing, item);
+    }
+    const order = new Map(items.map((t, i) => [t.id, i]));
+    for (const t of d.technologies) t.skillOrder = order.get(t.id) ?? null;
+  },
+  blank: (d) => {
+    const free = d.technologies.find((t) => t.skillOrder === null);
+    return free ? { ...free } : blankTechnology();
+  },
+  title: (t) => t.name || "Unnamed skill",
+  subtitle: (t) => (t.certificateMediaId ? "Has a certificate" : ""),
+  thumb: (t, d) => techIcon(t, d),
+  problems: (t, d) => {
+    if (!t.name.trim()) return ["Give the technology a name."];
+    return d.technologies.some((x) => x.id !== t.id && x.name.trim().toLowerCase() === t.name.trim().toLowerCase())
+      ? [`"${t.name.trim()}" already exists — pick it from the list instead.`]
+      : [];
+  },
+  Form: SkillForm,
 };
 
 // ----------------------------------------------------------------------------- social links
@@ -280,7 +317,7 @@ const social: CollectionDef<SocialLink> = {
   title: (s) => s.displayName || s.url || "Unnamed link",
   subtitle: (s) => (s.displayName ? s.url : ""),
   thumb: (s, d) => (
-    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-800 text-xl text-slate-200">
+    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-sand text-xl text-ink">
       <Icon icon={s.iconKey || s.iconMediaId ? { iconKey: s.iconKey, imageUrl: mediaOf(d, s.iconMediaId)?.url ?? null } : null} />
     </span>
   ),
@@ -333,7 +370,7 @@ const organizations: CollectionDef<Organization> = {
 
 // ----------------------------------------------------------------------------- library: technologies
 const techUsage = (d: PortfolioDocument, id: string) =>
-  d.skills.filter((s) => s.technologyId === id).length + d.projects.filter((p) => p.technologies.some((t) => t.technologyId === id)).length;
+  (d.technologies.find((t) => t.id === id)?.skillOrder !== null ? 1 : 0) + d.projects.filter((p) => p.technologyIds.includes(id)).length;
 
 const technologies: CollectionDef<Technology> = {
   slug: "technologies",
@@ -345,7 +382,7 @@ const technologies: CollectionDef<Technology> = {
   reorder: false,
   items: (d) => d.technologies,
   write: (d, items) => { d.technologies = items; },
-  blank: () => ({ id: newId("technology"), isActive: true, name: "", iconKey: null, iconMediaId: null }),
+  blank: blankTechnology,
   title: (t) => t.name || "Unnamed technology",
   subtitle: (t, d) => {
     const n = techUsage(d, t.id);
@@ -368,40 +405,8 @@ const technologies: CollectionDef<Technology> = {
   ),
 };
 
-// ----------------------------------------------------------------------------- library: employment types
-const employmentTypes: CollectionDef<EmploymentType> = {
-  slug: "employment-types",
-  singular: "employment type",
-  plural: "Employment types",
-  description: "Labels for experience entries, e.g. Intern, Full-time, Freelance.",
-  activeLabel: "Active",
-  activeHint: "Inactive types are not shown next to the role.",
-  reorder: false,
-  items: (d) => d.employmentTypes,
-  write: (d, items) => { d.employmentTypes = items; },
-  blank: () => ({ id: newId("employmentType"), isActive: true, name: "" }),
-  title: (e) => e.name || "Unnamed type",
-  subtitle: (e, d) => {
-    const n = d.experiences.filter((x) => x.employmentTypeId === e.id).length;
-    return n ? `Used by ${plural(n, "experience")}` : "Not used yet";
-  },
-  problems: (e, d) => {
-    if (!e.name.trim()) return ["Give the type a name."];
-    return d.employmentTypes.some((x) => x.id !== e.id && x.name.trim().toLowerCase() === e.name.trim().toLowerCase()) ? [`"${e.name.trim()}" already exists.`] : [];
-  },
-  blockDelete: (e, d) => {
-    const n = d.experiences.filter((x) => x.employmentTypeId === e.id).length;
-    return n ? `It is used by ${plural(n, "experience")}. Change those first.` : null;
-  },
-  Form: ({ value: e, onChange }) => (
-    <Card>
-      <TextInput label="Name" value={e.name} placeholder="e.g. Full-time" maxLength={100} onChange={(name) => onChange({ name })} />
-    </Card>
-  ),
-};
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- heterogeneous registry; each screen works with one definition at a time
 export const COLLECTIONS: Record<string, CollectionDef<any>> = {
-  experience, education, projects, skills, social, organizations, technologies, "employment-types": employmentTypes,
+  experience, education, projects, skills, social, organizations, technologies,
 };
-export type CollectionKey = "experience" | "education" | "projects" | "skills" | "social" | "organizations" | "technologies" | "employment-types";
+export type CollectionKey = "experience" | "education" | "projects" | "skills" | "social" | "organizations" | "technologies";

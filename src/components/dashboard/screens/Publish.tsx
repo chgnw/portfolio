@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { FiCheckCircle, FiExternalLink, FiMinus, FiPlus, FiSend } from "react-icons/fi";
 import { countChanges, diffDocuments, type ChangeGroup } from "@/lib/content/diff";
+import { skillsOf } from "@/lib/content/schema";
 import { useEditor } from "../EditorContext";
 import { Button, Card, EmptyState, PageHeader, TextArea } from "../fields";
 import { formatDateTime } from "./Overview";
@@ -11,14 +12,14 @@ import { formatDateTime } from "./Overview";
 /** Added / changed / removed lines for each dashboard area. */
 export function ChangeList({ groups }: { groups: ChangeGroup[] }) {
   return (
-    <ul className="divide-y divide-slate-800">
+    <ul className="divide-y divide-line">
       {groups.map((g) => (
         <li key={g.key} className="py-3 first:pt-0 last:pb-0">
-          <Link href={g.href} className="text-sm font-medium text-slate-100 hover:text-sky-300">{g.label}</Link>
+          <Link href={g.href} className="text-sm font-medium text-ink hover:text-signal-ink">{g.label}</Link>
           <ul className="mt-1.5 space-y-1 text-sm">
-            {g.added.map((t, i) => <li key={`a${i}`} className="flex items-start gap-2 text-emerald-300"><FiPlus className="mt-0.5 shrink-0" /> <span className="min-w-0 break-words">{t}</span></li>)}
-            {g.changed.map((t, i) => <li key={`c${i}`} className="flex items-start gap-2 text-sky-300"><span className="mt-0.5 w-3.5 shrink-0 text-center font-bold leading-none">~</span> <span className="min-w-0 break-words">{t}</span></li>)}
-            {g.removed.map((t, i) => <li key={`r${i}`} className="flex items-start gap-2 text-red-300"><FiMinus className="mt-0.5 shrink-0" /> <span className="min-w-0 break-words line-through decoration-red-400/50">{t}</span></li>)}
+            {g.added.map((t, i) => <li key={`a${i}`} className="flex items-start gap-2 text-ok"><FiPlus className="mt-0.5 shrink-0" /> <span className="min-w-0 break-words">{t}</span></li>)}
+            {g.changed.map((t, i) => <li key={`c${i}`} className="flex items-start gap-2 text-signal-ink"><span className="mt-0.5 w-3.5 shrink-0 text-center font-bold leading-none">~</span> <span className="min-w-0 break-words">{t}</span></li>)}
+            {g.removed.map((t, i) => <li key={`r${i}`} className="flex items-start gap-2 text-err"><FiMinus className="mt-0.5 shrink-0" /> <span className="min-w-0 break-words line-through decoration-err/50">{t}</span></li>)}
           </ul>
         </li>
       ))}
@@ -37,7 +38,7 @@ export function Publish() {
     return (
       <div>
         <PageHeader title="Published" />
-        <EmptyState icon={<FiCheckCircle className="text-emerald-300" />} title="Your changes are live"
+        <EmptyState icon={<FiCheckCircle className="text-ok" />} title="Your changes are live"
           body={`Published ${formatDateTime(done)}. The public page has been rebuilt from this version.`}
           action={
             <div className="flex flex-wrap justify-center gap-2">
@@ -54,7 +55,7 @@ export function Publish() {
     return (
       <div>
         <PageHeader title="Review & publish" description="Publishing copies your draft to the live site as a new version." />
-        <EmptyState icon={<FiCheckCircle className="text-emerald-300" />} title="Nothing to publish"
+        <EmptyState icon={<FiCheckCircle className="text-ok" />} title="Nothing to publish"
           body={published ? `The live site already matches your draft (published ${formatDateTime(published.publishedAt)}).` : undefined}
           action={<Button href="/" external><FiExternalLink /> Open live site</Button>} />
       </div>
@@ -70,11 +71,11 @@ export function Publish() {
       <div className="space-y-5">
         <Card title={published ? `What will change (${total})` : "First publish"} description={published ? "Compared with the live site." : "Everything in your draft goes live."}>
           {!published ? (
-            <p className="text-sm text-slate-300">
-              {doc.projects.length} projects, {doc.skills.length} skills, {doc.experiences.length} experience and {doc.educations.length} education entries.
+            <p className="text-sm text-ink-soft">
+              {doc.projects.length} projects, {skillsOf(doc).length} skills, {doc.experiences.length} experience and {doc.educations.length} education entries.
             </p>
           ) : groups.length === 0 ? (
-            <p className="text-sm italic text-slate-500">No visible differences — only internal details changed.</p>
+            <p className="text-sm italic text-muted">No visible differences — only internal details changed.</p>
           ) : <ChangeList groups={groups} />}
         </Card>
 
@@ -82,7 +83,7 @@ export function Publish() {
           <TextArea label="Note" rows={2} maxLength={300} value={note} placeholder="e.g. Added the new project and updated my CV" onChange={setNote} />
         </Card>
 
-        {dirty && <p className="text-sm text-amber-300">You have unsaved changes. Publishing saves them first.</p>}
+        {dirty && <p className="text-sm text-warn">You have unsaved changes. Publishing saves them first.</p>}
 
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="success" disabled={busy} onClick={async () => {

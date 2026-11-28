@@ -37,33 +37,33 @@ function IconSearchModal({ initial, onSelect, onClose }: { initial: string | nul
   }, [icons, query]);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col dash-pop rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-slate-800 p-4">
-          <h3 className="font-semibold text-slate-100">Choose an icon</h3>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/30 p-4" onClick={onClose}>
+      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col pop rounded-2xl border border-line-strong bg-side shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-line p-4">
+          <h3 className="font-semibold text-ink">Choose an icon</h3>
           <Button variant="ghost" size="icon" title="Close" onClick={onClose}><FiX /></Button>
         </div>
-        <div className="flex flex-wrap gap-2 border-b border-slate-800 p-4">
+        <div className="flex flex-wrap gap-2 border-b border-line p-4">
           <select className={`${inputCls} max-w-[14rem]`} value={pack} onChange={(e) => setPack(e.target.value as IconPack)}>
             {ICON_PACKS.map((p) => <option key={p} value={p}>{ICON_PACK_LABELS[p]}</option>)}
           </select>
           <input autoFocus className={`${inputCls} flex-1`} placeholder="Search, e.g. github, react, mail…" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div className="grid flex-1 grid-cols-4 gap-2 overflow-y-auto p-4 sm:grid-cols-8">
-          {!icons && <p className="col-span-full text-sm text-slate-500">Loading icons…</p>}
-          {icons && results.length === 0 && <p className="col-span-full text-sm italic text-slate-500">No icons match.</p>}
+          {!icons && <p className="col-span-full text-sm text-muted">Loading icons…</p>}
+          {icons && results.length === 0 && <p className="col-span-full text-sm italic text-muted">No icons match.</p>}
           {icons && results.map((name) => {
             const Comp = icons[name];
             return (
               <button key={name} type="button" title={name} onClick={() => { onSelect(`${pack}:${name}`); onClose(); }}
-                className="flex flex-col items-center gap-1 rounded-md border border-slate-800 p-2 text-slate-200 hover:border-sky-400 hover:text-sky-300">
+                className="flex flex-col items-center gap-1 rounded-md border border-line p-2 text-ink hover:border-ink hover:text-signal-ink">
                 <Comp size={24} />
-                <span className="w-full truncate text-[9px] text-slate-500">{name}</span>
+                <span className="w-full truncate text-[9px] text-muted">{name}</span>
               </button>
             );
           })}
         </div>
-        {icons && results.length === MAX_RESULTS && <p className="border-t border-slate-800 p-2 text-center text-xs text-slate-500">Showing first {MAX_RESULTS} — refine your search.</p>}
+        {icons && results.length === MAX_RESULTS && <p className="border-t border-line p-2 text-center text-xs text-muted">Showing first {MAX_RESULTS} — refine your search.</p>}
       </div>
     </div>
   );
@@ -80,13 +80,13 @@ export function IconPicker({ label, value, onChange }: { label: string; value: I
     <div className="space-y-1">
       <span className={labelCls}>{label}</span>
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex h-12 w-12 items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-2xl text-slate-200">
+        <div className="flex h-12 w-12 items-center justify-center rounded-md border border-line-strong bg-side text-2xl text-ink">
           <Icon icon={hasValue ? { iconKey: value.iconKey, imageUrl } : null} />
         </div>
         <Button onClick={() => setModal("icon")}>Library icon</Button>
         <Button onClick={() => setModal("image")}>Image</Button>
         {hasValue && <Button variant="ghost" onClick={() => onChange({ iconKey: null, iconMediaId: null })}>Clear</Button>}
-        <span className="text-xs text-slate-500">{value.iconMediaId ? "Using image" : value.iconKey ?? "No icon (placeholder)"}</span>
+        <span className="text-xs text-muted">{value.iconMediaId ? "Using image" : value.iconKey ?? "No icon (placeholder)"}</span>
       </div>
       {modal === "icon" && (
         <IconSearchModal initial={value.iconKey} onClose={() => setModal(null)} onSelect={(iconKey) => onChange({ iconKey, iconMediaId: null })} />

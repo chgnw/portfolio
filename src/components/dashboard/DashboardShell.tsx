@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FiAlertTriangle, FiExternalLink, FiEye, FiEyeOff, FiMenu, FiMonitor, FiSend, FiSmartphone, FiTablet, FiX } from "react-icons/fi";
+import { FiAlertCircle, FiAlertTriangle, FiCheckCircle, FiExternalLink, FiEye, FiEyeOff, FiInfo, FiMenu, FiMonitor, FiSend, FiSmartphone, FiTablet, FiX } from "react-icons/fi";
 import { discardDraftAction, publishAction, saveDraftAction } from "@/app/dashboard/(app)/actions";
 import type { SectionKey } from "@/lib/content/registry";
 import { portfolioDocumentSchema, type MediaItem, type PortfolioDocument } from "@/lib/content/schema";
@@ -263,35 +263,35 @@ export function DashboardShell({
 
   return (
     <EditorContext.Provider value={api}>
-      <div className="dash flex h-screen bg-slate-950 text-slate-200">
+      <div className="dash flex h-screen bg-paper text-ink">
         {/* Sidebar */}
-        {navOpen && <div className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm lg:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}
-        <aside className={`${navOpen ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-slate-900 transition-transform lg:static lg:translate-x-0`}>
-          <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-800 px-4">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-indigo-500 font-display text-sm font-bold text-slate-950">
+        {navOpen && <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}
+        <aside className={`${navOpen ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col border-r border-line bg-side shadow-[20px_0_50px_-20px_rgb(29_28_26/0.4)] transition-transform lg:w-[248px] lg:shadow-none lg:static lg:translate-x-0`}>
+          <div className="flex h-[60px] shrink-0 items-center gap-2.5 border-b border-line px-[18px]">
+            <span className="flex h-[30px] w-[30px] items-center justify-center rounded-[9px] bg-ink font-display text-[15px] font-bold text-paper">
               {(doc.profile.fullName.trim()[0] ?? "P").toUpperCase()}
             </span>
             <div className="min-w-0 leading-tight">
-              <p className="truncate font-display text-sm font-semibold text-slate-100">Portfolio</p>
-              <p className="truncate text-[11px] text-slate-500">Owner dashboard</p>
+              <p className="truncate text-sm font-semibold text-ink">Portfolio</p>
+              <p className="truncate text-xs text-muted">Owner dashboard</p>
             </div>
-            <button className="ml-auto rounded-md p-1.5 text-slate-400 hover:bg-slate-800 lg:hidden" onClick={() => setNavOpen(false)} aria-label="Close menu"><FiX /></button>
+            <button className="ml-auto rounded-md p-1.5 text-muted hover:bg-sand lg:hidden" onClick={() => setNavOpen(false)} aria-label="Close menu"><FiX /></button>
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Dashboard">
+          <nav className="flex-1 overflow-y-auto px-3 py-3.5" aria-label="Dashboard">
             {NAV_GROUPS.map((group, gi) => (
-              <div key={gi} className="mb-4">
-                {group.label && <p className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{group.label}</p>}
+              <div key={gi} className="mb-3.5">
+                {group.label && <p className="mb-1.5 px-2.5 text-xs font-semibold text-muted">{group.label}</p>}
                 {group.items.map((item) => {
                   const active = current?.href === item.href;
                   const count = item.count?.(doc);
                   return (
                     <Link key={item.href} href={item.href} onClick={() => setNavOpen(false)} aria-current={active ? "page" : undefined}
-                      className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition ${active ? "bg-sky-500/15 font-medium text-sky-300" : "text-slate-300 hover:bg-slate-800 hover:text-slate-100"}`}>
-                      <span className={active ? "text-sky-400" : "text-slate-500 group-hover:text-slate-300"}>{item.icon}</span>
+                      className={`group flex h-[34px] items-center gap-2.5 rounded-[9px] px-2.5 text-sm transition ${active ? "bg-paper font-semibold text-ink shadow-[0_1px_2px_rgb(29_28_26/0.08),0_0_0_1px_rgb(29_28_26/0.11)]" : "text-ink-soft hover:bg-sand hover:text-ink"}`}>
+                      <span className={active ? "text-ink" : "text-muted group-hover:text-ink-soft"}>{item.icon}</span>
                       <span className="flex-1 truncate">{item.label}</span>
-                      {count !== undefined && <span className="text-xs tabular-nums text-slate-500">{count}</span>}
-                      {item.href === "/dashboard/publish" && status !== "live" && <span className="h-2 w-2 rounded-full bg-amber-400" aria-label="Changes waiting to be published" />}
+                      {count !== undefined && <span className="text-xs tabular-nums text-muted">{count}</span>}
+                      {item.href === "/dashboard/publish" && status !== "live" && <span className="h-[7px] w-[7px] rounded-full bg-signal" aria-label="Changes waiting to be published" />}
                     </Link>
                   );
                 })}
@@ -299,20 +299,20 @@ export function DashboardShell({
             ))}
           </nav>
 
-          <div className="shrink-0 border-t border-slate-800 p-3">
+          <div className="shrink-0 border-t border-line p-3">
             <a href="/" target="_blank" rel="noopener noreferrer"
-              className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-400 transition hover:bg-slate-800 hover:text-slate-100">
+              className="flex h-[34px] items-center gap-2.5 rounded-[9px] px-2.5 text-sm text-ink-soft transition hover:bg-sand hover:text-ink">
               <FiExternalLink /> Open live site
             </a>
-            <p className="truncate px-2.5 pt-1 text-[11px] text-slate-500" title={user.email}>Signed in as {user.email}</p>
+            <p className="truncate px-2.5 pt-1 text-xs text-muted" title={user.username}>Signed in as {user.username}</p>
           </div>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top bar */}
-          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-800 bg-slate-900/70 px-3 sm:px-5">
-            <button className="rounded-md p-2 text-slate-300 hover:bg-slate-800 lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu"><FiMenu /></button>
-            <span className="hidden truncate text-sm font-medium text-slate-300 sm:block">{current?.label ?? "Dashboard"}</span>
+          <header className="flex h-[60px] shrink-0 items-center gap-2.5 border-b border-line bg-paper px-3 sm:pl-7 sm:pr-5">
+            <button className="rounded-lg p-2 text-ink-soft hover:bg-sand lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu"><FiMenu size={18} /></button>
+            <span className="truncate text-sm font-semibold text-ink">{current?.label ?? "Dashboard"}</span>
             <Badge tone={STATUS[status].tone} className="hidden md:inline-flex">{STATUS[status].text}</Badge>
             <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
               {section !== undefined && (
@@ -332,15 +332,15 @@ export function DashboardShell({
 
           <div className="flex min-h-0 flex-1">
             <main className={`min-w-0 flex-1 overflow-y-auto ${previewVisible ? "xl:max-w-[46rem]" : ""}`}>
-              <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-8 sm:py-8">
+              <div className="mx-auto w-full max-w-[880px] px-4 py-6 sm:px-10 sm:py-8">
                 {issues.length > 0 && (
-                  <div role="alert" className="mb-6 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm">
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <strong className="flex items-center gap-2 text-red-300"><FiAlertTriangle /> Can't save yet</strong>
-                      <button onClick={() => setIssues([])} aria-label="Dismiss" className="rounded p-1 text-red-300 hover:bg-red-500/20"><FiX /></button>
+                  <div role="alert" className="mb-6 rounded-[14px] bg-err-bg px-4 py-3.5 text-sm text-err">
+                    <div className="mb-1.5 flex items-center justify-between gap-3">
+                      <strong className="flex items-center gap-2"><FiAlertTriangle /> Can&apos;t save yet</strong>
+                      <button onClick={() => setIssues([])} aria-label="Dismiss" className="rounded p-1 hover:bg-err/10"><FiX /></button>
                     </div>
-                    <ul className="list-disc space-y-0.5 pl-5 text-red-200/90">
-                      {issues.map((i, k) => <li key={k}><code className="text-xs text-red-300/70">{i.path}</code> — {i.message}</li>)}
+                    <ul className="list-disc space-y-0.5 pl-5 text-[13px] leading-relaxed text-[#7c2a20]">
+                      {issues.map((i, k) => <li key={k}><code className="font-mono text-xs text-err">{i.path}</code> — {i.message}</li>)}
                     </ul>
                   </div>
                 )}
@@ -350,17 +350,17 @@ export function DashboardShell({
 
             {/* Live preview: stays mounted while hidden so it doesn't reload between pages. */}
             {showPreview && (
-              <section className={`${previewVisible ? "hidden md:flex" : "hidden"} min-w-0 flex-1 flex-col border-l border-slate-800 bg-slate-900/40`} aria-label="Live preview">
-                <div className="flex h-10 shrink-0 items-center gap-2 border-b border-slate-800 px-3 text-xs text-slate-400">
-                  <span className="font-semibold uppercase tracking-wide text-amber-300">Draft preview</span>
+              <section className={`${previewVisible ? "hidden md:flex" : "hidden"} min-w-0 flex-1 flex-col border-l border-line bg-side`} aria-label="Live preview">
+                <div className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line pl-4 pr-3 text-xs text-muted">
+                  <span className="font-bold text-warn">Draft preview</span>
                   <span className="hidden truncate 2xl:inline">Visitors still see the published site</span>
                   <div className="ml-auto flex gap-1">
                     {(Object.keys(DEVICES) as Device[]).map((d) => (
                       <button key={d} title={DEVICES[d].label} aria-label={DEVICES[d].label} aria-pressed={device === d} onClick={() => setDevice(d)}
-                        className={`rounded-md p-1.5 transition ${device === d ? "bg-slate-700 text-white" : "hover:bg-slate-800"}`}>{DEVICES[d].icon}</button>
+                        className={`rounded-[7px] p-1.5 transition ${device === d ? "bg-paper text-ink shadow-[0_0_0_1px_rgb(29_28_26/0.11)]" : "hover:bg-sand hover:text-ink"}`}>{DEVICES[d].icon}</button>
                     ))}
                     <a href="/dashboard/preview" target="_blank" rel="noopener noreferrer" title="Open the saved draft in a new tab" aria-label="Open the saved draft in a new tab"
-                      className="rounded-md p-1.5 transition hover:bg-slate-800"><FiExternalLink /></a>
+                      className="rounded-[7px] p-1.5 transition hover:bg-sand hover:text-ink"><FiExternalLink /></a>
                   </div>
                 </div>
                 <div ref={frameBox} className="relative flex-1 overflow-hidden">
@@ -368,7 +368,7 @@ export function DashboardShell({
                     ref={iframeRef}
                     src="/dashboard/preview"
                     title="Live preview"
-                    className="absolute left-1/2 top-0 origin-top border-0 bg-slate-900"
+                    className="absolute left-1/2 top-0 origin-top border-0 bg-paper"
                     style={{ width: deviceWidth, height: box.h / scale || "100%", transform: `translateX(-50%) scale(${scale})` }}
                   />
                 </div>
@@ -379,14 +379,14 @@ export function DashboardShell({
 
         {/* Confirmation dialog */}
         {dialog && (
-          <div className="fixed inset-0 z-[150] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" onClick={() => closeDialog(false)}>
+          <div className="fixed inset-0 z-[150] flex items-center justify-center bg-ink/30 p-4" onClick={() => closeDialog(false)}>
             <div role="alertdialog" aria-modal="true" aria-labelledby="dash-dialog-title" onClick={(e) => e.stopPropagation()}
-              className="dash-pop w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
-              <h2 id="dash-dialog-title" className="font-display text-lg font-semibold text-slate-100">{dialog.options.title}</h2>
-              {dialog.options.body && <p className="mt-2 text-sm leading-relaxed text-slate-400">{dialog.options.body}</p>}
+              className="pop w-full max-w-[440px] rounded-[18px] bg-raised p-6 shadow-[0_30px_70px_-20px_rgb(29_28_26/0.45),0_0_0_1px_rgb(29_28_26/0.11)]">
+              <h2 id="dash-dialog-title" className="display text-[19px] leading-snug tracking-[-0.02em]">{dialog.options.title}</h2>
+              {dialog.options.body && <p className="mt-2 text-sm leading-relaxed text-ink-soft">{dialog.options.body}</p>}
               <div className="mt-6 flex justify-end gap-2">
                 <Button variant="ghost" onClick={() => closeDialog(false)}>{dialog.options.cancelLabel ?? "Cancel"}</Button>
-                <Button variant={dialog.options.danger ? "danger" : "primary"} autoFocus onClick={() => closeDialog(true)}>
+                <Button variant={dialog.options.danger ? "destructive" : "primary"} autoFocus onClick={() => closeDialog(true)}>
                   {dialog.options.confirmLabel ?? "Confirm"}
                 </Button>
               </div>
@@ -395,13 +395,16 @@ export function DashboardShell({
         )}
 
         {/* Toasts */}
-        <div className="pointer-events-none fixed bottom-4 right-4 z-[200] flex flex-col gap-2" aria-live="polite">
+        <div className="pointer-events-none fixed bottom-5 right-5 z-[200] flex flex-col items-end gap-2" aria-live="polite">
           {toasts.map((t) => (
-            <div key={t.id} className={`dash-pop pointer-events-auto max-w-sm rounded-xl border px-4 py-3 text-sm shadow-xl ${
-              t.kind === "error" ? "border-red-500/40 bg-red-950 text-red-200"
-                : t.kind === "success" ? "border-emerald-500/40 bg-emerald-950 text-emerald-200"
-                  : "border-slate-600 bg-slate-800 text-slate-200"}`}>
-              {t.message}
+            <div key={t.id} role={t.kind === "error" ? "alert" : "status"}
+              className="pop pointer-events-auto flex w-[360px] max-w-[calc(100vw-2.5rem)] items-start gap-2.5 rounded-[14px] bg-ink px-3.5 py-3 text-sm leading-snug text-paper shadow-[0_20px_40px_-18px_rgb(29_28_26/0.55)]">
+              <span className={`mt-px shrink-0 ${t.kind === "error" ? "text-[#f39a86]" : t.kind === "success" ? "text-[#8fd1a8]" : "text-[#d9d3c7]"}`}>
+                {t.kind === "error" ? <FiAlertCircle size={17} /> : t.kind === "success" ? <FiCheckCircle size={17} /> : <FiInfo size={17} />}
+              </span>
+              <span className="flex-1">{t.message}</span>
+              <button type="button" aria-label="Dismiss" onClick={() => setToasts((all) => all.filter((x) => x.id !== t.id))}
+                className="-m-1 rounded p-1 text-paper/55 transition-colors hover:text-paper"><FiX size={15} /></button>
             </div>
           ))}
         </div>

@@ -45,30 +45,30 @@ export function MediaList() {
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {filters.map((f) => (
               <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition ${filter === f.id ? "border-sky-500/50 bg-sky-500/15 text-sky-300" : "border-slate-700 text-slate-400 hover:border-slate-600 hover:text-slate-200"}`}>
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition ${filter === f.id ? "border-signal/60 bg-signal/15 text-signal-ink" : "border-line-strong text-muted hover:border-ink/30 hover:text-ink"}`}>
                 {f.label} <span className="tabular-nums opacity-70">{doc.media.filter(f.test).length}</span>
               </button>
             ))}
             <div className="relative ml-auto w-full max-w-xs">
-              <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
               <input className={`${inputCls} pl-9`} placeholder="Search files…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search files" />
             </div>
           </div>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {items.map((m) => (
               <li key={m.id}>
-                <Link href={`/dashboard/media/${m.id}`} className="group block rounded-xl border border-slate-800 bg-slate-900/60 p-2 transition hover:border-sky-500/50">
+                <Link href={`/dashboard/media/${m.id}`} className="group block rounded-xl border border-line bg-raised p-2 transition hover:border-signal/60">
                   <MediaThumb media={m} className="h-28 w-full" />
-                  <p className="mt-2 truncate text-xs font-medium text-slate-200" title={m.fileName}>{m.fileName}</p>
+                  <p className="mt-2 truncate text-xs font-medium text-ink" title={m.fileName}>{m.fileName}</p>
                   <div className="mt-1 flex items-center justify-between text-[11px]">
-                    <span className="text-slate-500">{kind(m.mimeType)}</span>
-                    <span className={used.has(m.id) ? "text-emerald-400" : "text-slate-500"}>{used.has(m.id) ? "In use" : "Unused"}</span>
+                    <span className="text-muted">{kind(m.mimeType)}</span>
+                    <span className={used.has(m.id) ? "text-ok" : "text-muted"}>{used.has(m.id) ? "In use" : "Unused"}</span>
                   </div>
                 </Link>
               </li>
             ))}
           </ul>
-          {items.length === 0 && <p className="py-10 text-center text-sm italic text-slate-500">No files match.</p>}
+          {items.length === 0 && <p className="py-10 text-center text-sm italic text-muted">No files match.</p>}
         </>
       )}
     </div>
@@ -149,10 +149,10 @@ export function MediaUpload() {
               setDragging(false);
               void uploadFiles(Array.from(e.dataTransfer.files));
             }}
-            className={`flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-12 text-center transition ${dragging ? "border-sky-400 bg-sky-500/10" : "border-slate-700 hover:border-slate-500 hover:bg-slate-800/40"}`}>
-            <FiUploadCloud className="text-3xl text-slate-400" />
-            <span className="text-sm font-medium text-slate-200">Drop files here or click to choose</span>
-            <span className="text-xs text-slate-500">You can select several files at once.</span>
+            className={`flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-12 text-center transition ${dragging ? "border-ink bg-signal/10" : "border-line-strong hover:border-ink/40 hover:bg-sand/60"}`}>
+            <FiUploadCloud className="text-3xl text-muted" />
+            <span className="text-sm font-medium text-ink">Drop files here or click to choose</span>
+            <span className="text-xs text-muted">You can select several files at once.</span>
           </button>
         </Card>
 
@@ -169,13 +169,13 @@ export function MediaUpload() {
             <ul className="space-y-2">
               {queue.map((q) => (
                 <li key={q.key} className="flex items-center gap-3 text-sm">
-                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${q.state === "done" ? "bg-emerald-500/20 text-emerald-300" : q.state === "error" ? "bg-red-500/20 text-red-300" : "bg-slate-800 text-slate-400"}`}>
-                    {q.state === "done" ? <FiCheck /> : q.state === "error" ? <FiX /> : <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" />}
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${q.state === "done" ? "bg-ok-bg text-ok" : q.state === "error" ? "bg-err/15 text-err" : "bg-sand text-muted"}`}>
+                    {q.state === "done" ? <FiCheck /> : q.state === "error" ? <FiX /> : <span className="h-3 w-3 animate-spin rounded-full border-2 border-ink/40 border-t-transparent" />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-slate-200">{q.name}</span>
-                    {q.message && <span className="block text-xs text-red-300">{q.message}</span>}
-                    {q.state === "uploading" && <span className="block text-xs text-slate-500">Uploading…</span>}
+                    <span className="block truncate text-ink">{q.name}</span>
+                    {q.message && <span className="block text-xs text-err">{q.message}</span>}
+                    {q.state === "uploading" && <span className="block text-xs text-muted">Uploading…</span>}
                   </span>
                   {q.mediaId && <Button size="sm" variant="ghost" href={`/dashboard/media/${q.mediaId}`}>View</Button>}
                 </li>
@@ -240,7 +240,7 @@ export function MediaDetail() {
         badge={usage.length ? <Badge tone="success">In use</Badge> : <Badge>Unused</Badge>}
         actions={<Button href={media.url} external size="sm"><FiExternalLink /> Open</Button>} />
       <div className="space-y-5">
-        <Card className="flex items-center justify-center bg-slate-950/40">
+        <Card className="flex items-center justify-center bg-paper">
           {media.mimeType.startsWith("image/")
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={media.url} alt={media.fileName} className="max-h-[26rem] max-w-full rounded-lg object-contain" />
@@ -249,11 +249,11 @@ export function MediaDetail() {
 
         <Card title="Details">
           <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[8rem_1fr]">
-            <dt className="text-slate-500">Type</dt><dd className="text-slate-200">{kind(media.mimeType)} <span className="text-slate-500">({media.mimeType})</span></dd>
-            <dt className="text-slate-500">Stored</dt><dd className="text-slate-200">{uploaded ? "Uploaded to the database" : "Linked by URL"}</dd>
-            <dt className="text-slate-500">Address</dt>
+            <dt className="text-muted">Type</dt><dd className="text-ink">{kind(media.mimeType)} <span className="text-muted">({media.mimeType})</span></dd>
+            <dt className="text-muted">Stored</dt><dd className="text-ink">{uploaded ? "Uploaded to the database" : "Linked by URL"}</dd>
+            <dt className="text-muted">Address</dt>
             <dd className="flex min-w-0 items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-md bg-slate-950/60 px-2 py-1 text-xs text-slate-300">{media.url}</code>
+              <code className="min-w-0 flex-1 truncate rounded-md bg-paper px-2 py-1 text-xs text-ink-soft">{media.url}</code>
               <Button size="sm" variant="ghost" onClick={() => {
                 navigator.clipboard.writeText(fullUrl).then(() => {
                   setCopied(true);
@@ -265,14 +265,14 @@ export function MediaDetail() {
         </Card>
 
         <Card title="Used in" description="Where your draft uses this file.">
-          {usage.length === 0 ? <p className="text-sm italic text-slate-500">Not used anywhere in the draft.</p> : (
+          {usage.length === 0 ? <p className="text-sm italic text-muted">Not used anywhere in the draft.</p> : (
             <ul className="space-y-1">
               {usage.map((u, i) => (
-                <li key={i}><Link href={u.href} className="-mx-2 block rounded-lg px-2 py-1.5 text-sm text-sky-300 transition hover:bg-slate-800">{u.label}</Link></li>
+                <li key={i}><Link href={u.href} className="-mx-2 block rounded-lg px-2 py-1.5 text-sm text-signal-ink transition hover:bg-sand">{u.label}</Link></li>
               ))}
             </ul>
           )}
-          {onLiveSite && usage.length === 0 && <p className="mt-2 text-sm text-amber-300">The live site still uses this file. Publish first, then it can be deleted.</p>}
+          {onLiveSite && usage.length === 0 && <p className="mt-2 text-sm text-warn">The live site still uses this file. Publish first, then it can be deleted.</p>}
         </Card>
 
         <Card title="Delete file" description={usage.length ? "Remove it from the places above first, then save the draft." : onLiveSite ? "Publish your draft first so the live site stops using it." : "This file is safe to delete."}>

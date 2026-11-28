@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { FiAlertCircle, FiArrowDown, FiArrowUp, FiEdit2, FiInbox, FiPlus, FiSearch, FiTrash2 } from "react-icons/fi";
+import { FiAlertCircle, FiEdit2, FiInbox, FiPlus, FiSearch, FiTrash2 } from "react-icons/fi";
 import { COLLECTIONS, type CollectionDef, type CollectionKey } from "../collections";
 import { useEditor } from "../EditorContext";
 import { Badge, Button, Card, EmptyState, inputCls, PageHeader, Switch, Toggle } from "../fields";
+import { GripIcon, moveItem, useSortable } from "../sortable";
 
 type Item = { id: string; isActive: boolean };
 
@@ -45,15 +46,8 @@ export function CollectionList({ collection }: { collection: CollectionKey }) {
   const items = q ? all.filter((x) => `${def.title(x, doc)} ${def.subtitle?.(x, doc) ?? ""}`.toLowerCase().includes(q)) : all;
   const hidden = all.filter((x) => !x.isActive).length;
 
-  const move = (id: string, d: number) =>
-    update((draft) => {
-      const list = [...def.items(draft)];
-      const i = list.findIndex((x) => x.id === id);
-      const j = i + d;
-      if (i < 0 || j < 0 || j >= list.length) return;
-      [list[i], list[j]] = [list[j], list[i]];
-      def.write(draft, list);
-    });
+  const canSort = !!def.reorder && !q && all.length > 1;
+  const sortable = useSortable(all.length, (from, to) => update((draft) => def.write(draft, moveItem(def.items(draft), from, to))));
   const setActive = (id: string, isActive: boolean) =>
     update((draft) => {
       const item = def.items(draft).find((x) => x.id === id);
@@ -78,48 +72,51 @@ export function CollectionList({ collection }: { collection: CollectionKey }) {
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-3">
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-muted">
               {all.length} {all.length === 1 ? "entry" : "entries"}
               {hidden > 0 && <> · {hidden} {def.activeLabel === "Active" ? "inactive" : "hidden"}</>}
             </p>
             {all.length > 6 && (
               <div className="relative ml-auto w-full max-w-xs">
-                <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
                 <input className={`${inputCls} pl-9`} placeholder={`Search ${def.plural.toLowerCase()}…`} value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
               </div>
             )}
           </div>
 
-          <ul className="space-y-2">
+          <ul className="overflow-hidden rounded-2xl border border-line bg-[var(--color-raised)]">
             {items.map((item) => {
               const index = all.indexOf(item);
               const subtitle = def.subtitle?.(item, doc);
+              const drop = canSort ? sortable.dropAt(index) : null;
               return (
-                <li key={item.id}
-                  className={`flex items-center gap-3 rounded-xl border bg-slate-900/60 px-3 py-2.5 transition hover:border-slate-600 ${item.isActive ? "border-slate-800" : "border-dashed border-slate-700"}`}>
-                  {def.reorder && !q && (
-                    <div className="flex flex-col">
-                      <button type="button" aria-label="Move up" disabled={index === 0} onClick={() => move(item.id, -1)} className="rounded p-0.5 text-slate-500 hover:text-slate-100 disabled:opacity-25"><FiArrowUp size={14} /></button>
-                      <button type="button" aria-label="Move down" disabled={index === all.length - 1} onClick={() => move(item.id, 1)} className="rounded p-0.5 text-slate-500 hover:text-slate-100 disabled:opacity-25"><FiArrowDown size={14} /></button>
-                    </div>
+                <li key={item.id} {...(canSort ? sortable.itemProps(index) : {})}
+                  className={`group/row relative flex items-center gap-3 border-b border-line px-3 py-3 transition-colors last:border-b-0 hover:bg-paper
+                    data-[dragging]:rounded-xl data-[dragging]:border-transparent data-[dragging]:bg-[var(--color-raised)] data-[dragging]:shadow-[0_18px_36px_-16px_rgb(29_28_26/0.45),0_0_0_1px_rgb(29_28_26/0.16)]`}>
+                  {drop && <span aria-hidden className={`pointer-events-none absolute inset-x-3 h-0.5 rounded-full bg-signal ${drop === "before" ? "-top-px" : "-bottom-px"}`} />}
+                  {canSort && (
+                    <button {...sortable.handleProps(index, `Drag ${def.title(item, doc)} to reorder`)}
+                      className="flex h-8 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:text-ink group-data-[dragging]/row:text-ink">
+                      <GripIcon size={18} />
+                    </button>
                   )}
                   <Link href={`${base}/${item.id}`} className={`flex min-w-0 flex-1 items-center gap-3 ${item.isActive ? "" : "opacity-60"}`}>
                     {def.thumb?.(item, doc)}
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-slate-100">{def.title(item, doc)}</span>
-                      {subtitle && <span className="block truncate text-xs text-slate-500">{subtitle}</span>}
+                      <span className="block truncate text-[15px] font-semibold text-ink">{def.title(item, doc)}</span>
+                      {subtitle && <span className="block truncate text-[13px] text-muted">{subtitle}</span>}
                     </span>
                   </Link>
                   {!item.isActive && <Badge className="hidden sm:inline-flex">{def.activeLabel === "Active" ? "Inactive" : "Hidden"}</Badge>}
                   <Switch checked={item.isActive} onChange={(v) => setActive(item.id, v)} label={def.activeLabel} />
                   <Button variant="ghost" size="icon" title="Edit" href={`${base}/${item.id}`}><FiEdit2 /></Button>
-                  <Button variant="ghost" size="icon" title="Delete" onClick={() => { void remove(item); }}><FiTrash2 className="text-red-400" /></Button>
+                  <Button variant="ghost" size="icon" title="Delete" onClick={() => { void remove(item); }}><FiTrash2 className="text-err" /></Button>
                 </li>
               );
             })}
           </ul>
-          {items.length === 0 && <p className="py-8 text-center text-sm italic text-slate-500">Nothing matches “{query}”.</p>}
-          {def.reorder && all.length > 1 && <p className="mt-3 text-xs text-slate-500">Use the arrows to change the order shown on the site.</p>}
+          {items.length === 0 && <p className="py-8 text-center text-sm italic text-muted">Nothing matches “{query}”.</p>}
+          {canSort && <p className="mt-3 text-xs text-muted">Drag a row by its handle to change the order shown on the site.</p>}
         </>
       )}
     </div>
@@ -129,7 +126,7 @@ export function CollectionList({ collection }: { collection: CollectionKey }) {
 function Problems({ problems }: { problems: string[] }) {
   if (problems.length === 0) return null;
   return (
-    <div role="alert" className="flex gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-sm text-amber-200">
+    <div role="alert" className="flex gap-2.5 rounded-xl border border-warn/30 bg-warn-bg p-3.5 text-sm text-warn">
       <FiAlertCircle className="mt-0.5 shrink-0" />
       <ul className="space-y-0.5">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
     </div>
@@ -204,15 +201,6 @@ export function CollectionEdit({ collection }: { collection: CollectionKey }) {
       const target = def.items(d).find((x) => x.id === id);
       if (target) Object.assign(target, p);
     });
-  const move = (d: number) =>
-    update((draft) => {
-      const list = [...def.items(draft)];
-      const j = index + d;
-      if (j < 0 || j >= list.length) return;
-      [list[index], list[j]] = [list[j], list[index]];
-      def.write(draft, list);
-    });
-
   return (
     <div>
       <PageHeader
@@ -228,11 +216,7 @@ export function CollectionEdit({ collection }: { collection: CollectionKey }) {
         <Card className="flex flex-wrap items-center justify-between gap-4">
           <Toggle label={def.activeLabel} hint={def.activeHint} checked={item.isActive} onChange={(isActive) => patch({ isActive })} />
           {def.reorder && all.length > 1 && (
-            <div className="flex items-center gap-2 text-sm text-slate-400">
-              Position {index + 1} of {all.length}
-              <Button variant="secondary" size="icon" title="Move earlier" disabled={index === 0} onClick={() => move(-1)}><FiArrowUp /></Button>
-              <Button variant="secondary" size="icon" title="Move later" disabled={index === all.length - 1} onClick={() => move(1)}><FiArrowDown /></Button>
-            </div>
+            <p className="text-sm text-muted">Position {index + 1} of {all.length} · drag it in the {def.plural.toLowerCase()} list to change</p>
           )}
         </Card>
         <div className="flex flex-wrap items-center gap-2">

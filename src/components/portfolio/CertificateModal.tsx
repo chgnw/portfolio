@@ -1,60 +1,25 @@
 "use client";
 
-import { useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { FiX } from "react-icons/fi";
+import { Overlay } from "./Overlay";
 
-interface CertificateModalProps {
-  isOpen: boolean;
-  onClose: () => void;
+/** Shows a skill's certificate image in a centred viewer. */
+export const CertificateModal = ({ skill, imageSrc, closeLabel, onClose }: {
+  skill: string | null;
   imageSrc: string | null;
-}
-
-export const CertificateModal = ({ isOpen, onClose, imageSrc }: CertificateModalProps) => {
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, onClose]);
-
-  return (
-    <AnimatePresence>
-      {isOpen && imageSrc && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Certificate"
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-        >
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.9, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 260, damping: 30 }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-4xl h-auto max-h-[90vh] p-4 rounded-2xl shadow-2xl glass-effect"
-          >
-            <button
-              onClick={onClose}
-              aria-label="Close"
-              className="absolute -top-3 -right-3 z-10 w-8 h-8 flex items-center justify-center bg-foreground text-pole rounded-full shadow-lg hover:scale-110 transition-transform"
-            >
-              <FiX size={20} />
-            </button>
-            <div className="relative w-full h-full max-h-[85vh] overflow-auto">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={imageSrc} alt="Certificate" className="w-full h-auto object-contain rounded-lg" />
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-};
+  closeLabel: string;
+  onClose: () => void;
+}) => (
+  <Overlay
+    open={!!(skill && imageSrc)}
+    onClose={onClose}
+    label={`${skill ?? ""} certificate`}
+    closeLabel={closeLabel}
+    variant="center"
+    toolbar={<p className="truncate text-[17px] font-semibold">{skill}</p>}
+  >
+    <div className="rounded-2xl bg-sand p-3 sm:p-4">
+      {/* eslint-disable-next-line @next/next/no-img-element -- certificates are any size and may live on another host */}
+      {imageSrc && <img src={imageSrc} alt={`${skill} certificate`} className="mx-auto max-h-[72vh] w-auto rounded-md object-contain" />}
+    </div>
+  </Overlay>
+);

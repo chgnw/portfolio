@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { query, writeBatch } from "@/lib/db/client";
 import { hashPassword, validatePasswordStrength, verifyPassword } from "@/lib/auth/password";
 import { logout, requireUser } from "@/lib/auth/session";
+import { createUser, normalizeUsername, validateUsername } from "@/lib/auth/users";
 import { DRAFT_TAG, PUBLISHED_TAG, PUBLISH_HISTORY_TAG } from "@/lib/content/queries";
 import { portfolioDocumentSchema, isSafeUrl, type MediaItem, type PortfolioDocument } from "@/lib/content/schema";
 import {
@@ -146,11 +147,11 @@ export async function addMediaUrlAction(url: string, fileName: string): Promise<
 }
 
 export async function deleteMediaAction(mediaId: string): Promise<ActionResult> {
-  const user = await requireUser();
+  await requireUser();
   const [draft, live] = await Promise.all([loadDocument(), getLatestPublish()]);
   if (referencedMediaIds(draft).has(mediaId)) return { ok: false, error: "This file is still used in your saved draft. Remove it there and save first." };
   if (live && referencedMediaIds(live.doc).has(mediaId)) return { ok: false, error: "This file is used on the live site. Publish without it first." };
-  await softDeleteMedia(String(mediaId), user.userId);
+  await softDeleteMedia(String(mediaId));
   updateTag(DRAFT_TAG);
   return { ok: true, data: null };
 }
@@ -168,13 +169,31 @@ export async function changePasswordAction(current: string, next: string): Promi
   if (problem) return { ok: false, error: problem };
   const now = new Date().toISOString();
   await writeBatch([
-    { sql: "UPDATE ms_user SET szPasswordHash = ?, dtmLastUpdatedAt = ?, szUpdatedBy = ? WHERE szUserId = ?", args: [await hashPassword(String(next)), now, user.userId, user.userId] },
+    { sql: "UPDATE ms_user SET szPasswordHash = ?, dtmLastUpdatedAt = ? WHERE szUserId = ?", args: [await hashPassword(String(next)), now, user.userId] },
     // Sign out every other session.
-    {
-      sql: "UPDATE tr_user_session SET dtmRevokedAt = ?, bIsActive = 0, dtmLastUpdatedAt = ?, szUpdatedBy = ? WHERE szUserId = ? AND szSessionId <> ? AND dtmRevokedAt IS NULL",
-      args: [now, now, user.userId, user.userId, user.sessionId],
-    },
+    { sql: "DELETE FROM tr_user_session WHERE szUserId = ? AND szTokenHash <> ?", args: [user.userId, user.tokenHash] },
   ]);
+  return { ok: true, data: null };
+}
+
+export async function addLoginAction(usernameInput: string, password: string): Promise<ActionResult> {
+  await requireUser();
+  const username = normalizeUsername(String(usernameInput));
+  const invalid = validateUsername(username) ?? validatePasswordStrength(String(password));
+  if (invalid) return { ok: false, error: invalid };
+  const [taken] = await query("SELECT szUserId FROM ms_user WHERE szUsername = ?", [username]);
+  if (taken) return { ok: false, error: "That login already exists." };
+  await createUser(username, String(password));
+  revalidatePath("/dashboard/account");
+  return { ok: true, data: null };
+}
+
+/** Deletes a login (its sessions go with it). You can't remove the login you're signed in with. */
+export async function removeLoginAction(userId: string): Promise<ActionResult> {
+  const user = await requireUser();
+  if (userId === user.userId) return { ok: false, error: "You can't remove the login you're signed in with." };
+  await writeBatch([{ sql: "DELETE FROM ms_user WHERE szUserId = ?", args: [String(userId)] }]);
+  revalidatePath("/dashboard/account");
   return { ok: true, data: null };
 }
 

@@ -1,173 +1,159 @@
 @import "tailwindcss";
 
 /* =============================================================================
-   Design tokens (shared by the public portfolio and the dashboard)
+   Design tokens, shared by the public portfolio and the dashboard.
+   Warm and quiet: broken-white paper, sand wells, warm near-black ink and one
+   signal orange for what is live. No pure white, no gradients.
    ========================================================================== */
 @theme inline {
-  --color-background: #0a0f1f;
-  /* Ink colours come from the sky (src/lib/sky.ts), which follows the visitor's clock. */
-  --color-foreground: var(--sky-ink);
-  --color-muted: var(--sky-muted);
-  --color-pole: var(--sky-pole);
-  --color-primary: var(--sky-accent);
-  --color-accent: var(--sky-accent);
-  --color-card: var(--sky-surface);
-  --color-line: var(--sky-line);
+  --color-paper: #f3f0ea;
+  --color-raised: #f7f5f0;
+  --color-side: #ebe7df;
+  --color-sand: #e9e5dd;
+  --color-sand-deep: #dfd9ce;
+  --color-ink: #1d1c1a;
+  --color-ink-hover: #34322e;
+  --color-ink-soft: #57534b;
+  --color-muted: #716c62;
+  --color-line: rgb(29 28 26 / 0.11);
+  --color-line-strong: rgb(29 28 26 / 0.16);
+  --color-signal: #e8562a;
+  --color-signal-ink: #b9401a;
+  --color-ok: #1f6b45;
+  --color-ok-bg: #dfeadf;
+  --color-warn: #8a4b08;
+  --color-warn-bg: #f4e4c8;
+  --color-err: #a32020;
+  --color-err-bg: #f6e0da;
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-display-face), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-}
+  --font-sans: var(--font-text), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), var(--font-text), ui-sans-serif, system-ui, sans-serif;
 
-/* Night is the default: it is what renders before the clock is read, and on the sign-in page. */
-:root {
-  --sky-top: rgb(5 7 15);
-  --sky-mid: rgb(10 16 48);
-  --sky-low: rgb(13 19 54);
-  --sky-bot: rgb(23 28 72);
-  --sky-glow: rgb(157 180 255 / 0.12);
-  --sky-glow-x: 71%;
-  --sky-glow-y: 22%;
-  --sky-veil: rgb(8 12 28 / 0);
-  --sky-stars: 1;
-  --sky-ink: rgb(255 255 255);
-  --sky-muted: rgb(199 207 232);
-  --sky-pole: rgb(8 12 28);
-  --sky-accent: rgb(143 192 255);
-  --sky-label: rgb(143 192 255);
-  --sky-surface: rgb(8 12 28 / 0.55);
-  --sky-line: rgb(255 255 255 / 0.14);
-  --sky-scheme: dark;
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
   scroll-behavior: smooth;
+  scrollbar-color: #cdc6b9 transparent;
 }
 
 body {
-  color: var(--color-foreground);
-  background: var(--color-background);
+  color: var(--color-ink);
+  background: var(--color-paper);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background: rgb(96 165 250 / 0.35);
+  background: rgb(232 86 42 / 0.22);
   color: inherit;
 }
 
 :focus-visible {
-  outline: 2px solid var(--sky-accent);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-signal);
+  outline-offset: 3px;
 }
 
-/* =============================================================================
-   Public portfolio
-   ========================================================================== */
-.portfolio-bg {
-  position: relative;
-  min-height: 100vh;
-  color: var(--sky-ink);
-  color-scheme: var(--sky-scheme);
-  /* Top to horizon. The warm horizon colour stays in the bottom fifth so text set
-     on the sky never has to compete with it (sky.ts checks contrast on that basis). */
-  background:
-    linear-gradient(var(--sky-veil), var(--sky-veil)),
-    radial-gradient(38rem 38rem at var(--sky-glow-x) var(--sky-glow-y), var(--sky-glow), transparent 70%),
-    linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 58%, var(--sky-low) 80%, var(--sky-bot) 100%);
-  background-attachment: fixed;
+input,
+textarea,
+select {
+  caret-color: var(--color-signal);
 }
 
-/* Ink polarity flips twice a day (around sunrise and sunset): fade it rather than snap. */
-/* In the base layer so Tailwind's own transition utilities still win where an element sets them. */
-@layer base {
-  .portfolio-bg,
-  .portfolio-bg *,
-  .portfolio-bg *::placeholder {
-    transition-property: color, background-color, border-color;
-    transition-duration: 0.9s;
-    transition-timing-function: ease;
-  }
-}
-
-.glass-effect {
-  background: var(--sky-surface);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid var(--sky-line);
-  box-shadow: 0 18px 40px -28px rgb(0 0 0 / 0.55);
-}
-
-/* Kept as a class name for the hero title; a gradient can't stay readable on every sky. */
-.text-gradient {
-  color: var(--sky-ink);
-}
-
-.eyebrow {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--sky-label);
-}
-
-.sky-stars {
-  opacity: var(--sky-stars);
-}
-
-@keyframes twinkle {
-  0%, 100% { opacity: 0.25; transform: scale(0.8); }
-  50% { opacity: 1; transform: scale(1.15); }
-}
-
-.star-twinkle {
-  animation: twinkle ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .star-twinkle { animation: none; }
-  html { scroll-behavior: auto; }
-  .portfolio-bg, .portfolio-bg * { transition-duration: 0.01s !important; }
-}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #cdc6b9; border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: #b5ad9e; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
 
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* Carousel dots */
-.swiper-pagination-bullet { background: #fff; opacity: 0.45; }
-.swiper-pagination-bullet-active { background: #60a5fa; opacity: 1; }
-
-/* =============================================================================
-   Dashboard — the slate / sky scales are re-tinted towards the portfolio's navy
-   so every dashboard component shares one palette.
-   ========================================================================== */
-.dash {
-  --color-slate-950: #070b18;
-  --color-slate-900: #0d1327;
-  --color-slate-800: #19213d;
-  --color-slate-700: #283257;
-  --color-slate-600: #414d77;
-  --color-slate-500: #6a759b;
-  --color-slate-400: #949ec1;
-  --color-slate-300: #bdc5df;
-  --color-slate-200: #dde2f1;
-  --color-slate-100: #eff2fa;
-  --color-sky-300: #a9cdff;
-  --color-sky-400: #7cb6ff;
-  --color-sky-500: #60a5fa;
-  scrollbar-color: #283257 transparent;
+/* Display type: Bricolage at its largest optical size, set tight. */
+.display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  text-wrap: balance;
 }
 
-.dash ::-webkit-scrollbar { width: 10px; height: 10px; }
-.dash ::-webkit-scrollbar-thumb { background: #283257; border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
-.dash ::-webkit-scrollbar-thumb:hover { background: #414d77; background-clip: content-box; border: 2px solid transparent; }
+/* Links in running text: a thin underline that turns signal orange on hover. */
+.text-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  text-decoration-color: rgb(29 28 26 / 0.35);
+  transition: text-decoration-color 0.2s ease;
+}
+.text-link:hover {
+  text-decoration-color: var(--color-signal);
+}
 
-@keyframes dash-pop {
+/* =============================================================================
+   Motion. The portfolio has one authored entrance: the headline words rise out
+   of a soft blur in order, then the featured screenshot slides into its well.
+   ========================================================================== */
+@keyframes word-rise {
+  from { opacity: 0; transform: translateY(0.35em); filter: blur(8px); }
+  60% { opacity: 1; filter: blur(0); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes fade-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes well-rise {
+  from { opacity: 0; transform: translateY(56px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop {
   from { opacity: 0; transform: translateY(6px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
-.dash-pop { animation: dash-pop 0.16s ease-out; }
+.enter-word { display: inline-block; animation: word-rise 0.9s var(--ease-out-quint) both; }
+.enter-fade { animation: fade-rise 0.8s var(--ease-out-quint) both; }
+.enter-well { animation: well-rise 1.1s var(--ease-out-quint) both; }
+.pop { animation: pop 0.18s var(--ease-out-quint); }
+
 @media (prefers-reduced-motion: reduce) {
-  .dash-pop { animation: none; }
+  .enter-word, .enter-fade, .enter-well, .pop { animation: none; }
+  html { scroll-behavior: auto; }
+}
+
+/* =============================================================================
+   Dashboard. Its components are written with Tailwind's slate / sky / status
+   scales; inside .dash those scales are remapped to the same warm palette, so
+   slate-950 is the paper and slate-100 the ink.
+   ========================================================================== */
+.dash {
+  --color-slate-950: #f3f0ea;
+  --color-slate-900: #ebe7df;
+  --color-slate-800: #e2ddd4;
+  --color-slate-700: #d3ccc0;
+  --color-slate-600: #b9b1a4;
+  --color-slate-500: #716c62;
+  --color-slate-400: #5f5a51;
+  --color-slate-300: #47433c;
+  --color-slate-200: #2f2c28;
+  --color-slate-100: #1d1c1a;
+  --color-sky-300: #b9401a;
+  --color-sky-400: #c8481e;
+  --color-sky-500: #b9401a;
+  --color-red-200: #8c1c1c;
+  --color-red-300: #a32020;
+  --color-red-400: #a32020;
+  --color-red-500: #a32020;
+  --color-emerald-200: #1f6b45;
+  --color-emerald-300: #1f6b45;
+  --color-emerald-400: #1f6b45;
+  --color-emerald-500: #1f6b45;
+  --color-amber-200: #8a4b08;
+  --color-amber-300: #8a4b08;
+  --color-amber-400: #b45f06;
+  --color-amber-500: #8a4b08;
+  background: var(--color-paper);
+  color: var(--color-ink);
 }

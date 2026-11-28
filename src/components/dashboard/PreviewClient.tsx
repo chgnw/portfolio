@@ -31,17 +31,13 @@ export function PreviewClient({ initialDoc, icons }: { initialDoc: PortfolioDocu
 
   return (
     <>
-      <div className="fixed bottom-3 left-3 z-[60] rounded-full bg-amber-400/90 text-gray-900 text-xs font-bold px-3 py-1 shadow-lg pointer-events-none">
+      <div className="fixed bottom-3 left-3 z-[60] rounded-full bg-warn-bg px-2.5 py-1 text-[11px] font-bold text-warn shadow-[0_6px_16px_-8px_rgb(29_28_26/0.4)] pointer-events-none">
         PREVIEW · draft
       </div>
       <PortfolioView
         view={view}
         icons={icons}
         section={section}
-        onSectionChange={(s) => {
-          setSection(s);
-          window.parent.postMessage({ type: "pf-preview:section", section: s } satisfies FromPreview, window.location.origin);
-        }}
       />
     </>
   );

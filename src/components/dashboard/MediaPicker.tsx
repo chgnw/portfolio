@@ -10,21 +10,21 @@ import { Button, inputCls, labelCls } from "./fields";
 export function MediaThumb({ media, className = "h-16 w-16" }: { media: MediaItem | undefined; className?: string }) {
   if (!media) {
     return (
-      <div className={`${className} flex items-center justify-center rounded-md border border-dashed border-slate-700 text-slate-600`}>
+      <div className={`${className} flex items-center justify-center rounded-md border border-dashed border-line-strong text-muted`}>
         <FiImage />
       </div>
     );
   }
   if (media.mimeType === "application/pdf") {
     return (
-      <div className={`${className} flex flex-col items-center justify-center rounded-md bg-slate-800 text-slate-300 text-[10px]`}>
+      <div className={`${className} flex flex-col items-center justify-center rounded-md bg-sand text-ink-soft text-[10px]`}>
         <FiFileText size={20} />
         PDF
       </div>
     );
   }
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={media.url} alt={media.fileName} className={`${className} rounded-md bg-slate-800 object-contain p-1`} />;
+  return <img src={media.url} alt={media.fileName} className={`${className} rounded-md bg-sand object-contain p-1`} />;
 }
 
 /** Upload a file (or register a URL); resolves to the new media item. */
@@ -66,13 +66,13 @@ export function MediaLibraryModal({
   });
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col dash-pop rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-slate-800 p-4">
-          <h3 className="font-semibold text-slate-100">Media library</h3>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/30 p-4" onClick={onClose}>
+      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col pop rounded-2xl border border-line-strong bg-side shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-line p-4">
+          <h3 className="font-semibold text-ink">Media library</h3>
           <Button variant="ghost" size="icon" title="Close" onClick={onClose}><FiX /></Button>
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 p-4">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line p-4">
           <input ref={fileRef} type="file" hidden
             accept={accept === "pdf" ? "application/pdf" : accept === "image" ? "image/png,image/jpeg,image/webp,image/gif,image/avif" : "image/png,image/jpeg,image/webp,image/gif,image/avif,application/pdf"}
             onChange={(e) => {
@@ -83,18 +83,18 @@ export function MediaLibraryModal({
           <Button variant="primary" disabled={pending} onClick={() => fileRef.current?.click()}>
             <FiUpload /> {pending ? "Uploading…" : "Upload file"}
           </Button>
-          <span className="text-xs text-slate-500">or</span>
+          <span className="text-xs text-muted">or</span>
           <input className={`${inputCls} max-w-xs`} placeholder="https://… or /path/in/public.png" value={url} onChange={(e) => setUrl(e.target.value)} />
           <Button disabled={!url || pending} onClick={() => addUrl(url, (m) => { onSelect(m); onClose(); })}>Add URL</Button>
           <input className={`${inputCls} ml-auto max-w-[12rem]`} placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div className="grid flex-1 grid-cols-3 gap-3 overflow-y-auto p-4 sm:grid-cols-5">
-          {items.length === 0 && <p className="col-span-full text-sm italic text-slate-500">No files yet — upload one above.</p>}
+          {items.length === 0 && <p className="col-span-full text-sm italic text-muted">No files yet — upload one above.</p>}
           {items.map((m) => (
             <button key={m.id} type="button" onClick={() => { onSelect(m); onClose(); }}
-              className="group flex flex-col items-center gap-1 rounded-lg border border-slate-800 p-2 hover:border-sky-400">
+              className="group flex flex-col items-center gap-1 rounded-lg border border-line p-2 hover:border-ink">
               <MediaThumb media={m} className="h-20 w-full" />
-              <span className="w-full truncate text-[11px] text-slate-400 group-hover:text-slate-200">{m.fileName}</span>
+              <span className="w-full truncate text-[11px] text-muted group-hover:text-ink">{m.fileName}</span>
             </button>
           ))}
         </div>
@@ -119,7 +119,7 @@ export function MediaPicker({
             <Button onClick={() => setOpen(true)}>{media ? "Change" : "Choose"}</Button>
             {media && <Button variant="ghost" onClick={() => onChange(null)}>Remove</Button>}
           </div>
-          <span className="max-w-[14rem] truncate text-xs text-slate-500">{media?.fileName ?? hint ?? "Placeholder will be shown"}</span>
+          <span className="max-w-[14rem] truncate text-xs text-muted">{media?.fileName ?? hint ?? "Placeholder will be shown"}</span>
         </div>
       </div>
       {open && <MediaLibraryModal accept={accept} onClose={() => setOpen(false)} onSelect={(m) => onChange(m.id)} />}

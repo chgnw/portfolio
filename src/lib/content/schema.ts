@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { ID_PATTERN } from "@/lib/ids";
-import { SECTION_KEYS } from "./registry";
 
 /**
  * PortfolioDocument — the editable content tree the dashboard works on.
@@ -50,14 +49,6 @@ export const profileSchema = z.object({
   cvFileName: text(200),
 });
 
-export const sectionSchema = z.object({
-  id,
-  key: z.enum(SECTION_KEYS),
-  navLabel: text(60),
-  isActive: z.boolean(),
-  texts: z.record(z.string().max(60), z.string().max(5000)),
-});
-
 export const organizationSchema = z.object({
   ...entry,
   name: text(200),
@@ -65,13 +56,14 @@ export const organizationSchema = z.object({
   logoMediaId: optionalId,
 });
 
-export const employmentTypeSchema = z.object({ ...entry, name: text(100) });
-
+/** A technology is also a skill tile when `skillOrder` is set (its position in Skills). */
 export const technologySchema = z.object({
   ...entry,
   name: text(100),
   iconKey,
   iconMediaId: optionalId,
+  skillOrder: z.number().int().min(0).nullable(),
+  certificateMediaId: optionalId,
 });
 
 const period = {
@@ -84,7 +76,7 @@ const period = {
 export const experienceSchema = z.object({
   ...entry,
   organizationId: id,
-  employmentTypeId: optionalId,
+  employmentType: text(50),
   roleTitle: text(200),
   description: longText,
   ...period,
@@ -101,18 +93,13 @@ export const projectSchema = z.object({
   ...entry,
   title: text(200),
   summary: longText,
-  images: z.array(z.object({ id, mediaId: id })).max(30),
-  technologies: z.array(z.object({ id, technologyId: id })).max(50),
-  links: z
-    .array(z.object({ id, label: text(100), url, iconKey, iconMediaId: optionalId }))
-    .max(20),
+  /** Screenshot media ids, in carousel order. */
+  imageMediaIds: z.array(id).max(30),
+  /** Tech-stack technology ids, in tag order. */
+  technologyIds: z.array(id).max(50),
+  githubUrl: url,
+  liveUrl: url,
   details: z.array(z.object({ id, heading: text(150), body: longText })).max(20),
-});
-
-export const skillSchema = z.object({
-  ...entry,
-  technologyId: id,
-  certificateMediaId: optionalId,
 });
 
 export const socialLinkSchema = z.object({
@@ -126,21 +113,17 @@ export const socialLinkSchema = z.object({
 export const portfolioDocumentSchema = z
   .object({
     profile: profileSchema,
-    sections: z.array(sectionSchema),
     organizations: z.array(organizationSchema).max(200),
-    employmentTypes: z.array(employmentTypeSchema).max(100),
     technologies: z.array(technologySchema).max(500),
     experiences: z.array(experienceSchema).max(200),
     educations: z.array(educationSchema).max(100),
     projects: z.array(projectSchema).max(200),
-    skills: z.array(skillSchema).max(300),
     socialLinks: z.array(socialLinkSchema).max(50),
     media: z.array(mediaSchema),
   })
   .superRefine((doc, ctx) => {
     const ids = (list: { id: string }[]) => new Set(list.map((x) => x.id));
     const orgs = ids(doc.organizations);
-    const emp = ids(doc.employmentTypes);
     const tech = ids(doc.technologies);
     const media = ids(doc.media);
 
@@ -160,7 +143,7 @@ export const portfolioDocumentSchema = z
           if (seen.has(obj.id)) ctx.addIssue({ code: "custom", path, message: `Duplicate id ${obj.id}` });
           seen.add(obj.id);
         }
-        for (const [k, v] of Object.entries(obj)) if (k !== "texts") walk(v, [...path, k]);
+        for (const [k, v] of Object.entries(obj)) walk(v, [...path, k]);
       }
     };
     walk(doc, []);
@@ -175,36 +158,23 @@ export const portfolioDocumentSchema = z
       });
     };
     uniqueName(doc.technologies, "technologies");
-    uniqueName(doc.employmentTypes, "employmentTypes");
-
-    const sectionKeys = new Set<string>();
-    doc.sections.forEach((s, i) => {
-      if (sectionKeys.has(s.key)) ctx.addIssue({ code: "custom", path: ["sections", i], message: "Duplicate section" });
-      sectionKeys.add(s.key);
-    });
 
     mediaRef(doc.profile.cvMediaId, ["profile", "cvMediaId"]);
     doc.organizations.forEach((o, i) => mediaRef(o.logoMediaId, ["organizations", i, "logoMediaId"]));
-    doc.technologies.forEach((t, i) => mediaRef(t.iconMediaId, ["technologies", i, "iconMediaId"]));
-    doc.experiences.forEach((e, i) => {
-      ref(orgs.has(e.organizationId), ["experiences", i, "organizationId"], "organization");
-      ref(e.employmentTypeId === null || emp.has(e.employmentTypeId), ["experiences", i, "employmentTypeId"], "employment type");
+    doc.technologies.forEach((t, i) => {
+      mediaRef(t.iconMediaId, ["technologies", i, "iconMediaId"]);
+      mediaRef(t.certificateMediaId, ["technologies", i, "certificateMediaId"]);
     });
+    doc.experiences.forEach((e, i) => ref(orgs.has(e.organizationId), ["experiences", i, "organizationId"], "organization"));
     doc.educations.forEach((e, i) => ref(orgs.has(e.organizationId), ["educations", i, "organizationId"], "organization"));
     doc.projects.forEach((p, i) => {
-      p.images.forEach((img, j) => mediaRef(img.mediaId, ["projects", i, "images", j, "mediaId"]));
+      p.imageMediaIds.forEach((m, j) => mediaRef(m, ["projects", i, "imageMediaIds", j]));
       const usedTech = new Set<string>();
-      p.technologies.forEach((t, j) => {
-        ref(tech.has(t.technologyId), ["projects", i, "technologies", j], "technology");
-        if (usedTech.has(t.technologyId))
-          ctx.addIssue({ code: "custom", path: ["projects", i, "technologies", j], message: "Technology added twice" });
-        usedTech.add(t.technologyId);
+      p.technologyIds.forEach((t, j) => {
+        ref(tech.has(t), ["projects", i, "technologyIds", j], "technology");
+        if (usedTech.has(t)) ctx.addIssue({ code: "custom", path: ["projects", i, "technologyIds", j], message: "Technology added twice" });
+        usedTech.add(t);
       });
-      p.links.forEach((l, j) => mediaRef(l.iconMediaId, ["projects", i, "links", j, "iconMediaId"]));
-    });
-    doc.skills.forEach((s, i) => {
-      ref(tech.has(s.technologyId), ["skills", i, "technologyId"], "technology");
-      mediaRef(s.certificateMediaId, ["skills", i, "certificateMediaId"]);
     });
     doc.socialLinks.forEach((s, i) => mediaRef(s.iconMediaId, ["socialLinks", i, "iconMediaId"]));
   });
@@ -212,12 +182,14 @@ export const portfolioDocumentSchema = z
 export type PortfolioDocument = z.infer<typeof portfolioDocumentSchema>;
 export type MediaItem = z.infer<typeof mediaSchema>;
 export type Profile = z.infer<typeof profileSchema>;
-export type Section = z.infer<typeof sectionSchema>;
 export type Organization = z.infer<typeof organizationSchema>;
-export type EmploymentType = z.infer<typeof employmentTypeSchema>;
 export type Technology = z.infer<typeof technologySchema>;
 export type Experience = z.infer<typeof experienceSchema>;
 export type Education = z.infer<typeof educationSchema>;
 export type Project = z.infer<typeof projectSchema>;
-export type Skill = z.infer<typeof skillSchema>;
+
+/** Technologies shown in the Skills section, in their Skills order. */
+export function skillsOf(doc: Pick<PortfolioDocument, "technologies">): Technology[] {
+  return doc.technologies.filter((t) => t.skillOrder !== null).sort((a, b) => a.skillOrder! - b.skillOrder!);
+}
 export type SocialLink = z.infer<typeof socialLinkSchema>;

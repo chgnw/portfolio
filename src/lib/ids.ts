@@ -4,23 +4,14 @@
  */
 export const ID_PREFIX = {
   user: "USR",
-  session: "SES",
-  loginAttempt: "LGA",
   media: "MED",
   profile: "PRF",
-  section: "SEC",
-  siteText: "TXT",
   organization: "ORG",
-  employmentType: "EMP",
   technology: "TEC",
   experience: "EXP",
   education: "EDU",
   project: "PRJ",
-  projectImage: "PIM",
-  projectTechnology: "PTC",
-  projectLink: "PLK",
   projectDetail: "PDT",
-  skill: "SKL",
   socialLink: "SOC",
   publish: "PUB",
 } as const;

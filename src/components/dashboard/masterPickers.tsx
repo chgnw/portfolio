@@ -6,7 +6,6 @@ import { newId } from "@/lib/ids";
 import { useEditor } from "./EditorContext";
 import { Field, inputCls, TextInput, Toggle } from "./fields";
 import { MediaPicker } from "./MediaPicker";
-import { IconPicker } from "./IconPicker";
 
 const NEW = "__new__";
 
@@ -26,7 +25,7 @@ export function OrganizationPicker({ value, onChange, label }: { value: string; 
     });
 
   return (
-    <div className="space-y-4 rounded-lg border border-slate-800 bg-slate-950/40 p-4">
+    <div className="space-y-4 rounded-lg border border-line bg-paper p-4">
       <Field label={label}>
         {(id) => (
           <select id={id} className={inputCls} value={org ? value : ""} onChange={(e) => {
@@ -44,7 +43,7 @@ export function OrganizationPicker({ value, onChange, label }: { value: string; 
       </Field>
       {org && (
         <>
-          {usage > 1 && <p className="text-xs text-amber-300/80">Shared by {usage} entries — changes below apply to all of them.</p>}
+          {usage > 1 && <p className="text-xs text-warn">Shared by {usage} entries — changes below apply to all of them.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             <TextInput label="Name" value={org.name} placeholder="e.g. Bina Nusantara University" onChange={(name) => patch({ name })} />
             <TextInput label="Website (optional)" value={org.websiteUrl} placeholder="https://…" onChange={(websiteUrl) => patch({ websiteUrl })} />
@@ -56,30 +55,20 @@ export function OrganizationPicker({ value, onChange, label }: { value: string; 
   );
 }
 
-export function EmploymentTypePicker({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
-  const { doc, update } = useEditor();
-  const current = doc.employmentTypes.find((e) => e.id === value);
-  const [text, setText] = useState(current?.name ?? "");
-  const listId = "employment-types";
+const EMPLOYMENT_SUGGESTIONS = ["Full-time", "Part-time", "Intern", "Contract", "Freelance"];
 
-  const commit = (name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return onChange(null);
-    const found = doc.employmentTypes.find((e) => e.name.toLowerCase() === trimmed.toLowerCase());
-    if (found) return onChange(found.id);
-    const created = { id: newId("employmentType"), isActive: true, name: trimmed };
-    update((d) => { d.employmentTypes.push(created); });
-    onChange(created.id);
-  };
-
+/** Free-text employment type, suggesting the common ones and those already used. */
+export function EmploymentTypeInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { doc } = useEditor();
+  const options = [...new Set([...EMPLOYMENT_SUGGESTIONS, ...doc.experiences.map((e) => e.employmentType.trim()).filter(Boolean)])];
   return (
-    <Field label="Employment type" hint="Pick an existing type or type a new one (e.g. Intern, Full-time).">
+    <Field label="Employment type (optional)" hint="Shown as a small badge next to the role.">
       {(id) => (
         <>
-          <input id={id} list={listId} className={inputCls} value={text} placeholder="e.g. Intern"
-            onChange={(e) => setText(e.target.value)} onBlur={(e) => commit(e.target.value)} />
-          <datalist id={listId}>
-            {doc.employmentTypes.map((e) => <option key={e.id} value={e.name} />)}
+          <input id={id} list="employment-types" className={inputCls} value={value} placeholder="e.g. Intern" maxLength={50}
+            onChange={(e) => onChange(e.target.value)} />
+          <datalist id="employment-types">
+            {options.map((o) => <option key={o} value={o} />)}
           </datalist>
         </>
       )}
@@ -95,14 +84,14 @@ export function useTechnologyResolver() {
     if (!trimmed) return null;
     const found = doc.technologies.find((t) => t.name.toLowerCase() === trimmed.toLowerCase());
     if (found) return found.id;
-    const created = { id: newId("technology"), isActive: true, name: trimmed, iconKey: null, iconMediaId: null };
+    const created = { id: newId("technology"), isActive: true, name: trimmed, iconKey: null, iconMediaId: null, skillOrder: null, certificateMediaId: null };
     update((d) => { d.technologies.push(created); });
     return created.id;
   };
 }
 
 /** Tag input for project tech stacks (backed by the shared technology catalogue). */
-export function TechnologyTags({ value, onChange }: { value: { id: string; technologyId: string }[]; onChange: (v: { id: string; technologyId: string }[]) => void }) {
+export function TechnologyTags({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const { doc } = useEditor();
   const resolve = useTechnologyResolver();
   const [text, setText] = useState("");
@@ -111,8 +100,8 @@ export function TechnologyTags({ value, onChange }: { value: { id: string; techn
   const add = () => {
     const techId = resolve(text);
     setText("");
-    if (!techId || value.some((v) => v.technologyId === techId)) return;
-    onChange([...value, { id: newId("projectTechnology"), technologyId: techId }]);
+    if (!techId || value.includes(techId)) return;
+    onChange([...value, techId]);
   };
 
   return (
@@ -120,10 +109,10 @@ export function TechnologyTags({ value, onChange }: { value: { id: string; techn
       {(id) => (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
-            {value.map((v) => (
-              <span key={v.id} className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-200">
-                {names.get(v.technologyId) || "(unnamed)"}
-                <button type="button" aria-label="Remove" onClick={() => onChange(value.filter((x) => x.id !== v.id))} className="text-slate-400 hover:text-red-300">
+            {value.map((techId) => (
+              <span key={techId} className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-1 text-xs text-ink">
+                {names.get(techId) || "(unnamed)"}
+                <button type="button" aria-label="Remove" onClick={() => onChange(value.filter((x) => x !== techId))} className="text-muted hover:text-err">
                   <FiX size={12} />
                 </button>
               </span>
@@ -142,42 +131,6 @@ export function TechnologyTags({ value, onChange }: { value: { id: string; techn
   );
 }
 
-/** Choose a technology for a skill and edit its shared name + icon inline. */
-export function TechnologyEditor({ value, onChange }: { value: string; onChange: (id: string) => void }) {
-  const { doc, update } = useEditor();
-  const tech = doc.technologies.find((t) => t.id === value);
-  const patch = (p: Partial<NonNullable<typeof tech>>) =>
-    update((d) => {
-      const t = d.technologies.find((x) => x.id === value);
-      if (t) Object.assign(t, p);
-    });
-  return (
-    <div className="space-y-4 rounded-lg border border-slate-800 bg-slate-950/40 p-4">
-      <Field label="Technology" hint="Technologies are shared with project tech stacks.">
-        {(id) => (
-          <select id={id} className={inputCls} value={tech ? value : ""} onChange={(e) => {
-            if (e.target.value === NEW) {
-              const created = { id: newId("technology"), isActive: true, name: "", iconKey: null, iconMediaId: null };
-              update((d) => { d.technologies.push(created); });
-              onChange(created.id);
-            } else onChange(e.target.value);
-          }}>
-            {!tech && <option value="">— select —</option>}
-            {doc.technologies.map((t) => <option key={t.id} value={t.id}>{t.name || "(unnamed)"}</option>)}
-            <option value={NEW}>+ New technology…</option>
-          </select>
-        )}
-      </Field>
-      {tech && (
-        <>
-          <TextInput label="Name" value={tech.name} placeholder="e.g. React.js" onChange={(name) => patch({ name })} />
-          <IconPicker label="Icon" value={{ iconKey: tech.iconKey, iconMediaId: tech.iconMediaId }} onChange={(v) => patch(v)} />
-        </>
-      )}
-    </div>
-  );
-}
-
 export interface Period {
   startDate: string;
   endDate: string;
@@ -190,7 +143,7 @@ export function PeriodFields({ value, onChange }: { value: Period; onChange: (pa
     <div className="grid gap-4 sm:grid-cols-2">
       <TextInput label="Start" value={value.startDate} placeholder="YYYY or YYYY-MM" maxLength={7} onChange={(startDate) => onChange({ startDate })} />
       {value.isCurrent ? (
-        <div className="flex items-end pb-2 text-sm text-slate-400">Ongoing — shows the “Present” label</div>
+        <div className="flex items-end pb-2 text-sm text-muted">Ongoing — shows the “Present” label</div>
       ) : (
         <TextInput label="End" value={value.endDate} placeholder="YYYY or YYYY-MM" maxLength={7} onChange={(endDate) => onChange({ endDate })} />
       )}

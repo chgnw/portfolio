@@ -4,47 +4,40 @@ import { useState } from "react";
 import { FiAward } from "react-icons/fi";
 import { Icon } from "@/components/icons/Icon";
 import { CertificateModal } from "./CertificateModal";
-import { SectionHeading } from "./SectionHeading";
+import { Empty, SectionHeading } from "./SectionHeading";
 import type { SectionProps } from "./types";
 
+/** Skills as warm sand chips; a skill with a certificate carries a link that opens it. */
 export const Skills = ({ view }: SectionProps) => {
   const t = view.texts.skills;
-  const [selectedCertificate, setSelectedCertificate] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ name: string; url: string } | null>(null);
 
   return (
     <>
-      <div className="mx-auto max-w-5xl">
-        <SectionHeading title={t.heading} tagline={t.tagline} />
-        {view.skills.length === 0 && <p className="text-center italic text-muted">{t.empty}</p>}
+      <SectionHeading title={t.heading} tagline={t.tagline} />
+      {view.skills.length === 0 && <Empty>{t.empty}</Empty>}
 
-        <ul className="flex flex-wrap justify-center gap-3 md:gap-4">
-          {view.skills.map((skill) => (
-            <li
-              key={skill.id}
-              className="glass-effect group flex w-[8.25rem] flex-col items-center rounded-2xl px-3 py-5 text-center
-                         transition duration-200 hover:-translate-y-1 hover:border-primary/40 md:w-40"
-            >
-              <Icon icon={skill.icon} label={skill.name} className="mb-3 text-[2.75rem] md:text-5xl" />
-              <p className="text-sm font-semibold md:text-base">{skill.name}</p>
+      <ul className="flex flex-wrap gap-2 md:gap-3">
+        {view.skills.map((skill) => (
+          <li key={skill.id} className="flex items-center gap-2.5 rounded-full bg-sand py-2.5 pl-3 pr-4 text-[15px] font-medium md:gap-3 md:py-3 md:pl-3.5 md:pr-5 md:text-[17px]">
+            <Icon icon={skill.icon} label={skill.name} className="text-[22px] md:text-[26px]" />
+            <span>{skill.name}</span>
+            {skill.certificateUrl && (
+              <button
+                type="button"
+                onClick={() => setOpen({ name: skill.name, url: skill.certificateUrl! })}
+                className="-my-1 ml-0.5 flex items-center gap-1.5 rounded-full border-l border-ink/15 py-1 pl-3 pr-1 text-[13px] font-semibold text-signal-ink transition-colors hover:text-ink md:ml-1 md:pl-3.5 md:text-sm"
+                aria-label={`${t.certificateCta}: ${skill.name}`}
+              >
+                <FiAward aria-hidden />
+                {t.certificateCta}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
 
-              {skill.certificateUrl && (
-                <button
-                  onClick={() => setSelectedCertificate(skill.certificateUrl)}
-                  className="mt-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
-                >
-                  <FiAward /> {t.certificateCta}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <CertificateModal
-        isOpen={selectedCertificate !== null}
-        onClose={() => setSelectedCertificate(null)}
-        imageSrc={selectedCertificate}
-      />
+      <CertificateModal skill={open?.name ?? null} imageSrc={open?.url ?? null} closeLabel={t.closeLabel} onClose={() => setOpen(null)} />
     </>
   );
 };

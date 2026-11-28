@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage() {
   if (await getCurrentUser()) redirect("/dashboard");
   return (
-    <main className="portfolio-bg flex items-center justify-center p-4">
+    <main className="flex min-h-screen items-center justify-center bg-paper p-4">
       <LoginForm />
     </main>
   );

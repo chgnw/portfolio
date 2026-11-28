@@ -1,56 +1,65 @@
 "use client";
 
 import { useActionState } from "react";
-import { FiLock } from "react-icons/fi";
+import { FiAlertCircle } from "react-icons/fi";
 import { loginAction } from "./actions";
 
 const inputCls =
-  "w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition hover:border-white/20 focus:border-primary focus:ring-2 focus:ring-primary/25";
+  "w-full rounded-xl border border-line-strong bg-raised px-3.5 py-3 text-[15px] text-ink outline-none transition " +
+  "hover:border-ink/30 focus:border-ink focus:ring-[3px] focus:ring-signal/20 aria-[invalid=true]:border-err";
 
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(loginAction, null);
+  const invalid = state?.error ? true : undefined;
 
   return (
-    <form action={formAction} className="glass-effect w-full max-w-sm space-y-5 rounded-3xl p-8">
-      <div className="space-y-2 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 text-slate-950">
-          <FiLock size={22} />
-        </div>
-        <h1 className="font-display text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-foreground/60">Owner access only.</p>
+    <form action={formAction} className="w-full max-w-[400px]">
+      <div className="text-center">
+        <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-[13px] bg-ink font-display text-xl font-bold text-paper" aria-hidden>
+          C
+        </span>
+        <h1 className="display mt-[18px] text-[30px]">Dashboard</h1>
+        <p className="mt-1.5 text-sm text-ink-soft">Owner access only.</p>
       </div>
 
-      <label className="block space-y-1.5">
-        <span className="text-sm font-medium text-foreground/80">Email</span>
-        <input
-          name="email"
-          type="email"
-          // React resets the form after each submit; keep the email that was typed.
-          key={state?.email}
-          defaultValue={state?.email ?? ""}
-          autoComplete="username"
-          required
-          className={inputCls}
-        />
-      </label>
-      <label className="block space-y-1.5">
-        <span className="text-sm font-medium text-foreground/80">Password</span>
-        <input name="password" type="password" autoComplete="current-password" required className={inputCls} />
-      </label>
+      <div className="mt-8 space-y-4">
+        {state?.error && (
+          <p role="alert" className="flex items-center gap-2.5 rounded-xl bg-err-bg px-4 py-3 text-sm font-semibold text-err">
+            <FiAlertCircle className="shrink-0" size={17} />
+            {state.error}
+          </p>
+        )}
 
-      {state?.error && (
-        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
-          {state.error}
-        </p>
-      )}
+        <label className="block space-y-[7px]">
+          <span className="text-[13px] font-semibold">Username or email</span>
+          <input
+            name="username"
+            type="text"
+            // React resets the form after each submit; keep the username that was typed.
+            key={state?.username}
+            defaultValue={state?.username ?? ""}
+            autoCapitalize="none"
+            spellCheck={false}
+            autoComplete="username"
+            required
+            aria-invalid={invalid}
+            className={inputCls}
+          />
+        </label>
+        <label className="block space-y-[7px]">
+          <span className="text-[13px] font-semibold">Password</span>
+          <input name="password" type="password" autoComplete="current-password" required aria-invalid={invalid} className={inputCls} />
+        </label>
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-full bg-white py-3 font-semibold text-slate-900 shadow-lg shadow-indigo-500/20 transition hover:bg-blue-50 disabled:opacity-60"
-      >
-        {pending ? "Signing in…" : "Sign in"}
-      </button>
+        <button
+          type="submit"
+          disabled={pending}
+          className="h-[46px] w-full rounded-xl bg-ink text-[15px] font-semibold text-paper transition-colors hover:bg-ink-hover disabled:opacity-60"
+        >
+          {pending ? "Signing in…" : "Sign in"}
+        </button>
+      </div>
+      <p className="mt-6 text-center text-xs text-muted">There is no sign-up. Ask the site owner for access.</p>
     </form>
   );
 }

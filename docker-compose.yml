@@ -1,7 +1,7 @@
 # Portfolio on your own server.
 #
-#   cp .env.example .env            # fill in the database, admin and tunnel values
-#   docker compose run --rm tools npm run db:seed     # first time: tables, content, your login
+#   cp .env.example .env            # fill in the DB_* and tunnel values
+#   docker compose run --rm tools npm run db:seed     # first time: tables, content, administrator login
 #   docker compose --profile tunnel up -d --build     # site + Cloudflare Tunnel
 #
 # Later updates:   git pull && docker compose --profile tunnel up -d --build
@@ -12,16 +12,12 @@ services:
     build:
       context: .
       target: runner
-      args:
-        NEXT_PUBLIC_EMAILJS_SERVICE_ID: ${NEXT_PUBLIC_EMAILJS_SERVICE_ID:-}
-        NEXT_PUBLIC_EMAILJS_TEMPLATE_ID: ${NEXT_PUBLIC_EMAILJS_TEMPLATE_ID:-}
-        NEXT_PUBLIC_EMAILJS_PUBLIC_KEY: ${NEXT_PUBLIC_EMAILJS_PUBLIC_KEY:-}
     env_file: .env
     restart: unless-stopped
     # Only reachable from the server itself; the tunnel (or your reverse proxy) is the way in.
     ports:
       - "127.0.0.1:3000:3000"
-    # Lets DATABASE_URL use "host.docker.internal" when MySQL runs on this same server.
+    # Lets DB_HOST be "host.docker.internal" when MySQL runs on this same server.
     extra_hosts:
       - "host.docker.internal:host-gateway"
 

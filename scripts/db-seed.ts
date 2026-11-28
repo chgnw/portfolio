@@ -3,38 +3,36 @@
  *   npm run db:seed            (skips if content already exists)
  *   npm run db:seed -- --force (wipes content tables first; users are kept)
  *
- * Also creates the admin account when ADMIN_EMAIL / ADMIN_PASSWORD are set.
+ * Also creates the first login (administrator / admin123) when there is none.
  */
 import { closeDb, query, writeBatch } from "../src/lib/db/client";
 import { newId } from "../src/lib/ids";
-import { SECTION_DEFINITIONS } from "../src/lib/content/registry";
 import { portfolioDocumentSchema, type PortfolioDocument, type MediaItem } from "../src/lib/content/schema";
 import { insertMedia, loadDocument, publishDocument, saveDocument } from "../src/lib/content/store";
 import { loadEnv } from "./env";
 import { migrate } from "./db-migrate";
-import { upsertAdmin } from "./set-admin";
+import { createUser, DEFAULT_PASSWORD, DEFAULT_USERNAME } from "../src/lib/auth/users";
 
 const CONTENT_TABLES = [
-  "tr_publish_history", "tr_social_link", "tr_skill", "tr_project_detail", "tr_project_link", "tr_project_technology",
-  "tr_project_image", "tr_project", "tr_education", "tr_experience", "ms_technology", "ms_employment_type",
-  "ms_organization", "ms_site_text", "ms_section", "ms_profile", "ms_media",
+  "tr_publish_history", "tr_social_link", "tr_project_detail", "tr_project", "tr_education", "tr_experience",
+  "ms_technology", "ms_organization", "ms_profile", "ms_media",
 ];
 
 async function main() {
   loadEnv();
   await migrate();
   const force = process.argv.includes("--force");
-  const existing = await query("SELECT COUNT(*) AS n FROM ms_profile WHERE bIsDeleted = 0");
+  const existing = await query("SELECT COUNT(*) AS n FROM ms_profile");
   if (Number(existing[0].n) > 0 && !force) {
     console.log("Content already exists — skipping seed (use --force to reset content).");
   } else {
     if (force) await writeBatch(CONTENT_TABLES.map((t) => `DELETE FROM ${t}`));
     await seedContent();
   }
-  if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
-    await upsertAdmin(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD, process.env.ADMIN_NAME);
-  } else {
-    console.log("ADMIN_EMAIL / ADMIN_PASSWORD not set — run `npm run admin:set` to create your login.");
+  const users = await query("SELECT COUNT(*) AS n FROM ms_user");
+  if (Number(users[0].n) === 0) {
+    await createUser(DEFAULT_USERNAME, DEFAULT_PASSWORD);
+    console.log(`✔ first login created: ${DEFAULT_USERNAME} / ${DEFAULT_PASSWORD} — sign in, add your own login, then remove this one.`);
   }
 }
 
@@ -52,20 +50,11 @@ async function seedContent() {
     return item.id;
   };
 
-  const texts: Record<string, Record<string, string>> = {
-    global: {
-      metaTitle: "CHNGNW - Portfolio",
-      metaDescription: "Personal Portfolio of Christopher Gunawan",
-      presentLabel: "Present",
-    },
-  };
-
   // --- master data -----------------------------------------------------------
   const org = async (name: string, logo: string) => ({ id: newId("organization"), isActive: true, name, websiteUrl: "", logoMediaId: await asset(logo) });
   const binus = await org("Bina Nusantara University", "/edu/binus.png");
   const sma = await org("SMA Kristen Yusuf", "/edu/sma.png");
   const polytron = await org("PT Hartono Istana Teknologi (Polytron)", "/exp/polytron.png");
-  const intern = { id: newId("employmentType"), isActive: true, name: "Intern" };
 
   const technologies: PortfolioDocument["technologies"] = [];
   const tech = async (name: string, icon?: string) => {
@@ -74,7 +63,9 @@ async function seedContent() {
       if (icon && !found.iconMediaId) found.iconMediaId = await asset(icon);
       return found.id;
     }
-    const t = { id: newId("technology"), isActive: true, name, iconKey: null, iconMediaId: icon ? await asset(icon) : null };
+    const t: PortfolioDocument["technologies"][number] = {
+      id: newId("technology"), isActive: true, name, iconKey: null, iconMediaId: icon ? await asset(icon) : null, skillOrder: null, certificateMediaId: null,
+    };
     technologies.push(t);
     return t.id;
   };
@@ -87,9 +78,11 @@ async function seedContent() {
     ["Java", "/icons/java.png", "/certs/java-cert.png"], ["Python", "/icons/python.png"], ["Docker", "/icons/docker.png"],
     ["Git", "/icons/git.png"], ["Postman", "/icons/postman.png"],
   ];
-  const skills: PortfolioDocument["skills"] = [];
-  for (const [name, icon, cert] of skillSeed) {
-    skills.push({ id: newId("skill"), isActive: true, technologyId: await tech(name, icon), certificateMediaId: cert ? await asset(cert) : null });
+  for (const [i, [name, icon, cert]] of skillSeed.entries()) {
+    const id = await tech(name, icon);
+    const t = technologies.find((x) => x.id === id)!;
+    t.skillOrder = i;
+    t.certificateMediaId = cert ? await asset(cert) : null;
   }
 
   // --- projects ----------------------------------------------------------------
@@ -98,12 +91,10 @@ async function seedContent() {
     background: string; process: string; reasoning: string;
   }): Promise<PortfolioDocument["projects"][number]> => ({
     id: newId("project"), isActive: true, title: p.title, summary: p.summary,
-    images: await Promise.all(p.images.map(async (src) => ({ id: newId("projectImage"), mediaId: await asset(src) }))),
-    technologies: await Promise.all(p.stack.map(async (name) => ({ id: newId("projectTechnology"), technologyId: await tech(name) }))),
-    links: [
-      ...(p.github ? [{ id: newId("projectLink"), label: "GitHub", url: p.github, iconKey: "fi:FiGithub", iconMediaId: null }] : []),
-      ...(p.live ? [{ id: newId("projectLink"), label: "Live site", url: p.live, iconKey: "fi:FiExternalLink", iconMediaId: null }] : []),
-    ],
+    imageMediaIds: await Promise.all(p.images.map(asset)),
+    technologyIds: await Promise.all(p.stack.map((name) => tech(name))),
+    githubUrl: p.github ?? "",
+    liveUrl: p.live ?? "",
     details: [
       { id: newId("projectDetail"), heading: "Background", body: p.background },
       { id: newId("projectDetail"), heading: "Process", body: p.process },
@@ -154,18 +145,10 @@ async function seedContent() {
       cvMediaId: await asset("/cv.pdf"),
       cvFileName: "cv-christopher-gunawan.pdf",
     },
-    sections: SECTION_DEFINITIONS.map((def) => ({
-      id: `SEC-${def.key.toUpperCase()}`,
-      key: def.key,
-      navLabel: def.defaultNavLabel,
-      isActive: true,
-      texts: texts[def.key] ?? Object.fromEntries(def.texts.map((t) => [t.key, t.fallback])),
-    })),
     organizations: [binus, sma, polytron],
-    employmentTypes: [intern],
     technologies,
     experiences: [{
-      id: newId("experience"), isActive: true, organizationId: polytron.id, employmentTypeId: intern.id,
+      id: newId("experience"), isActive: true, organizationId: polytron.id, employmentType: "Intern",
       roleTitle: "Application Developer", description: "", startDate: "2025", endDate: "", isCurrent: true, periodNote: "",
     }],
     educations: [
@@ -173,7 +156,6 @@ async function seedContent() {
       { id: newId("education"), isActive: true, organizationId: sma.id, degree: "Ilmu Pengetahuan Alam (IPA)", startDate: "2020", endDate: "2022", isCurrent: false, periodNote: "" },
     ],
     projects,
-    skills,
     socialLinks: [
       { id: newId("socialLink"), isActive: true, displayName: "chgnw", url: "https://www.linkedin.com/in/chgnw/", iconKey: "fi:FiLinkedin", iconMediaId: null },
       { id: newId("socialLink"), isActive: true, displayName: "chgnw", url: "https://github.com/chgnw", iconKey: "fi:FiGithub", iconMediaId: null },

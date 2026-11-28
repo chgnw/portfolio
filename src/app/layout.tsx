@@ -1,22 +1,22 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const display = Space_Grotesk({ subsets: ["latin"], variable: "--font-display-face", display: "swap" });
+const text = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-text", display: "swap" });
+const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display-face", display: "swap", axes: ["opsz", "wdth"] });
 
 export const metadata: Metadata = {
   title: "Portfolio",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0f1f",
-  colorScheme: "dark",
+  themeColor: "#f3f0ea",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${display.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${text.variable} ${display.variable}`} suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

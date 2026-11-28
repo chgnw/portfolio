@@ -1,17 +1,10 @@
-import type { PortfolioDocument } from "./schema";
-import {
-  NAV_SECTION_KEYS,
-  PLACEHOLDER_IMAGE,
-  PROFILE_FALLBACK,
-  SECTION_BY_KEY,
-  SECTION_DEFINITIONS,
-  type SectionKey,
-} from "./registry";
+import { skillsOf, type PortfolioDocument } from "./schema";
+import { PLACEHOLDER_IMAGE, PROFILE_FALLBACK, SECTIONS, SITE_TEXT, type SectionKey } from "./registry";
 
 /**
  * PortfolioView — what the public site renders. Produced by `resolvePortfolio`
  * (pure, runs on the server for production and in the browser for the live
- * preview): drops hidden/inactive entries, resolves references and applies
+ * preview): drops hidden entries, resolves references and applies
  * placeholders for empty fields.
  */
 
@@ -29,7 +22,7 @@ export interface ViewLink {
 
 export interface PortfolioView {
   nav: { key: SectionKey; label: string }[];
-  texts: Record<SectionKey, Record<string, string>>;
+  texts: typeof SITE_TEXT;
   profile: {
     fullName: string;
     jobTitle: string;
@@ -90,23 +83,12 @@ export function resolvePortfolio(doc: PortfolioDocument): PortfolioView {
 
   const active = <T extends { isActive: boolean }>(list: T[]) => list.filter((x) => x.isActive);
   const orgs = new Map(active(doc.organizations).map((o) => [o.id, o]));
-  const empTypes = new Map(active(doc.employmentTypes).map((e) => [e.id, e]));
   const techs = new Map(active(doc.technologies).map((t) => [t.id, t]));
-  const sections = new Map(doc.sections.map((s) => [s.key, s]));
-
-  const texts = {} as PortfolioView["texts"];
-  for (const def of SECTION_DEFINITIONS) {
-    const stored = sections.get(def.key)?.texts ?? {};
-    texts[def.key] = Object.fromEntries(def.texts.map((slot) => [slot.key, or(stored[slot.key], slot.fallback)]));
-  }
-  const present = texts.global.presentLabel;
-
-  const nav = NAV_SECTION_KEYS.filter((key) => sections.get(key)?.isActive ?? true)
-    .map((key) => ({ key, label: or(sections.get(key)?.navLabel, SECTION_BY_KEY[key].defaultNavLabel) }));
+  const present = SITE_TEXT.presentLabel;
 
   return {
-    nav,
-    texts,
+    nav: SECTIONS,
+    texts: SITE_TEXT,
     profile: {
       fullName: or(doc.profile.fullName, PROFILE_FALLBACK.fullName),
       jobTitle: or(doc.profile.jobTitle, PROFILE_FALLBACK.jobTitle),
@@ -135,31 +117,33 @@ export function resolvePortfolio(doc: PortfolioDocument): PortfolioView {
         company: or(org.name, "Company"),
         companyUrl: org.websiteUrl || null,
         role: or(e.roleTitle, "Role"),
-        employmentType: e.employmentTypeId ? (empTypes.get(e.employmentTypeId)?.name ?? "") : "",
+        employmentType: e.employmentType.trim(),
         period: formatPeriod(e, present),
         description: e.description,
         logoUrl: mediaUrl(org.logoMediaId) ?? PLACEHOLDER_IMAGE,
       }];
     }),
     projects: active(doc.projects).map((p) => {
-      const images = p.images.map((i) => mediaUrl(i.mediaId)).filter((u): u is string => !!u);
+      const images = p.imageMediaIds.map(mediaUrl).filter((u): u is string => !!u);
+      const links: ViewLink[] = [
+        ...(p.githubUrl ? [{ label: "GitHub", url: p.githubUrl, icon: { iconKey: "fi:FiGithub", imageUrl: null } }] : []),
+        ...(p.liveUrl ? [{ label: "Live site", url: p.liveUrl, icon: { iconKey: "fi:FiExternalLink", imageUrl: null } }] : []),
+      ];
       return {
         id: p.id,
         title: or(p.title, "Untitled project"),
         summary: or(p.summary, "Project description coming soon."),
         images: images.length ? images : [PLACEHOLDER_IMAGE],
-        techStack: p.technologies.map((t) => techs.get(t.technologyId)?.name ?? "").filter(Boolean),
-        links: p.links.map((l) => ({ label: or(l.label, l.url), url: l.url || null, icon: icon(l.iconKey, l.iconMediaId) })),
+        techStack: p.technologyIds.map((t) => techs.get(t)?.name ?? "").filter(Boolean),
+        links,
         details: p.details
           .filter((d) => d.heading.trim() || d.body.trim())
           .map((d) => ({ heading: or(d.heading, "Details"), body: d.body })),
       };
     }),
-    skills: active(doc.skills).flatMap((s) => {
-      const t = techs.get(s.technologyId);
-      if (!t) return [];
-      return [{ id: s.id, name: or(t.name, "Skill"), icon: icon(t.iconKey, t.iconMediaId), certificateUrl: mediaUrl(s.certificateMediaId) }];
-    }),
+    skills: active(skillsOf(doc)).map((t) => ({
+      id: t.id, name: or(t.name, "Skill"), icon: icon(t.iconKey, t.iconMediaId), certificateUrl: mediaUrl(t.certificateMediaId),
+    })),
     socialLinks: active(doc.socialLinks).map((s) => ({
       label: or(s.displayName, s.url),
       url: s.url || null,
