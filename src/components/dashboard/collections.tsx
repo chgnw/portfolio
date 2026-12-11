@@ -1,5 +1,6 @@
 "use client";
 
+import type { LibraryRef } from "@/lib/content/references";
 import { useState, type ReactNode } from "react";
 import { FiPlus, FiX } from "react-icons/fi";
 import { Icon } from "@/components/icons/Icon";
@@ -39,8 +40,8 @@ export interface CollectionDef<T extends { id: string; isActive: boolean }> {
   Form: (props: { value: T; onChange: (patch: Partial<T>) => void }) => ReactNode;
   /** Problems that block creating the entry (and are shown as warnings while editing). */
   problems?: (item: T, doc: PortfolioDocument) => string[];
-  /** A reason the entry can't be deleted, or null. */
-  blockDelete?: (item: T, doc: PortfolioDocument) => string | null;
+  /** Library data: deleting it first removes it from everything that uses it (see references.ts). */
+  library?: LibraryRef["kind"];
 }
 
 const orgOf = (doc: PortfolioDocument, id: string) => doc.organizations.find((o) => o.id === id);
@@ -353,10 +354,7 @@ const organizations: CollectionDef<Organization> = {
   },
   thumb: (o, d) => <MediaThumb media={mediaOf(d, o.logoMediaId)} className="h-10 w-10" />,
   problems: (o) => (o.name.trim() ? [] : ["Give the organization a name."]),
-  blockDelete: (o, d) => {
-    const n = d.experiences.filter((e) => e.organizationId === o.id).length + d.educations.filter((e) => e.organizationId === o.id).length;
-    return n ? `It is used by ${plural(n, "experience or education entry", "experience or education entries")}. Remove or reassign those first.` : null;
-  },
+  library: "organization",
   Form: ({ value: o, onChange }) => (
     <Card className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -393,10 +391,7 @@ const technologies: CollectionDef<Technology> = {
     if (!t.name.trim()) return ["Give the technology a name."];
     return d.technologies.some((x) => x.id !== t.id && x.name.trim().toLowerCase() === t.name.trim().toLowerCase()) ? [`"${t.name.trim()}" already exists.`] : [];
   },
-  blockDelete: (t, d) => {
-    const n = techUsage(d, t.id);
-    return n ? `It is used by ${plural(n, "skill or project", "skills or projects")}. Remove it from those first.` : null;
-  },
+  library: "technology",
   Form: ({ value: t, onChange }) => (
     <Card className="space-y-4">
       <TextInput label="Name" value={t.name} placeholder="e.g. Docker" maxLength={100} onChange={(name) => onChange({ name })} />

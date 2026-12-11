@@ -1,7 +1,7 @@
 # Portfolio on your own server.
 #
-#   cp .env.example .env            # fill in the DB_* and tunnel values
-#   docker compose run --rm tools npm run db:seed     # first time: tables, content, administrator login
+#   cp .env.example .env            # fill in the DB_*, ADMIN_* and tunnel values
+#   docker compose run --rm tools npm run db:seed     # first time: tables + admin login from ADMIN_*
 #   docker compose --profile tunnel up -d --build     # site + Cloudflare Tunnel
 #
 # Later updates:   git pull && docker compose --profile tunnel up -d --build

@@ -1,12 +1,8 @@
 import { query, writeBatch } from "@/lib/db/client";
 import { newId } from "@/lib/ids";
-import { hashPassword, verifyPassword } from "./password";
+import { hashPassword } from "./password";
 
-/** The first login, created by the seed. Remove it once your own login works. */
-export const DEFAULT_USERNAME = "administrator";
-export const DEFAULT_PASSWORD = "admin123";
-
-/** A username is "administrator"-style text or an e-mail address, stored lowercase. */
+/** A username is plain text (letters, numbers, . _ -) or an e-mail address, stored lowercase. */
 export function normalizeUsername(value: string): string {
   return value.trim().toLowerCase();
 }
@@ -53,10 +49,4 @@ export async function listUsers(): Promise<LoginSummary[]> {
     lastLoginAt: String(r.dtmLastLoginAt) === String(r.dtmCreatedAt) ? null : String(r.dtmLastLoginAt),
     createdAt: String(r.dtmCreatedAt),
   }));
-}
-
-/** True while the seeded administrator login still accepts the default password. */
-export async function defaultLoginIsOpen(): Promise<boolean> {
-  const [row] = await query("SELECT szPasswordHash FROM ms_user WHERE szUsername = ? AND bIsActive = 1", [DEFAULT_USERNAME]);
-  return row ? verifyPassword(DEFAULT_PASSWORD, String(row.szPasswordHash)) : false;
 }

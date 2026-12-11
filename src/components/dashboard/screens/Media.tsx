@@ -5,9 +5,9 @@ import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { FiCheck, FiCopy, FiExternalLink, FiImage, FiLink, FiSearch, FiTrash2, FiUpload, FiUploadCloud, FiX } from "react-icons/fi";
 import { addMediaUrlAction, deleteMediaAction, uploadMediaAction } from "@/app/dashboard/(app)/actions";
-import { mediaUsage, referencedMediaIds } from "@/lib/content/references";
+import { deleteConfirmation, deleteLibraryItem, referencedMediaIds, usageOf, usageOfMany } from "@/lib/content/references";
 import { useEditor } from "../EditorContext";
-import { Badge, Button, Card, EmptyState, inputCls, PageHeader, TextInput } from "../fields";
+import { Badge, Button, Card, Checkbox, EmptyState, inputCls, PageHeader, TextInput } from "../fields";
 import { MediaThumb } from "../MediaPicker";
 
 const ACCEPT = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif", "application/pdf"];
@@ -19,9 +19,11 @@ const kind = (mime: string) => (mime === "application/pdf" ? "PDF" : mime.replac
 type Filter = "all" | "image" | "pdf" | "unused";
 
 export function MediaList() {
-  const { doc } = useEditor();
+  const { doc, update, applySaved, dirty, confirm, notify } = useEditor();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
   const used = referencedMediaIds(doc);
   const filters: { id: Filter; label: string; test: (m: (typeof doc.media)[number]) => boolean }[] = [
     { id: "all", label: "All", test: () => true },
@@ -31,6 +33,52 @@ export function MediaList() {
   ];
   const active = filters.find((f) => f.id === filter)!;
   const items = doc.media.filter((m) => active.test(m) && m.fileName.toLowerCase().includes(query.trim().toLowerCase()));
+
+  // Bulk selection. "Select all" covers the files currently listed (filter + search).
+  const chosen = doc.media.filter((m) => selected.has(m.id));
+  const allListed = items.length > 0 && items.every((m) => selected.has(m.id));
+  const someListed = items.some((m) => selected.has(m.id));
+  const toggle = (id: string, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const toggleAll = (on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      items.forEach((m) => (on ? next.add(m.id) : next.delete(m.id)));
+      return next;
+    });
+
+  const deleteSelected = async () => {
+    const refs = chosen.map((m) => ({ kind: "media" as const, id: m.id }));
+    const usage = usageOfMany(doc, refs);
+    const subject = chosen.length === 1 ? `"${chosen[0].fileName}"` : `${chosen.length} files`;
+    const text = deleteConfirmation(subject, usage);
+    const ok = await confirm({
+      ...text,
+      body: `${text.body} Uploaded files can't be brought back with Discard.`,
+      confirmLabel: usage.some((u) => u.visible) ? "Delete anyway" : chosen.length === 1 ? "Delete file" : "Delete files",
+      danger: true,
+    });
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      const res = await deleteMediaAction(refs.map((r) => r.id));
+      if (!res.ok) return notify(res.error, "error");
+      // Same as a single delete: keep other unsaved edits, otherwise take the saved draft.
+      if (dirty) update((d) => refs.forEach((ref) => deleteLibraryItem(d, ref)));
+      else applySaved(res.data.doc, res.data.hash);
+      setSelected(new Set());
+      notify(`Deleted ${subject}${usage.length ? ` and removed ${chosen.length === 1 ? "it" : "them"} from ${usage.length} place${usage.length === 1 ? "" : "s"}` : ""}.`, "success");
+    } catch {
+      notify("Couldn't reach the server.", "error");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <div>
@@ -43,6 +91,16 @@ export function MediaList() {
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-2">
+            <label className="mr-2 flex items-center gap-2 text-sm text-muted">
+              <Checkbox checked={allListed} indeterminate={someListed} onChange={toggleAll} label={allListed ? "Deselect all" : "Select all"} />
+              {chosen.length > 0 ? <span className="font-medium text-ink">{chosen.length} selected</span> : "Select all"}
+            </label>
+            {chosen.length > 0 && (
+              <>
+                <Button variant="danger" size="sm" disabled={deleting} onClick={() => { void deleteSelected(); }}><FiTrash2 /> {deleting ? "Deleting…" : "Delete selected"}</Button>
+                <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear</Button>
+              </>
+            )}
             {filters.map((f) => (
               <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition ${filter === f.id ? "border-signal/60 bg-signal/15 text-signal-ink" : "border-line-strong text-muted hover:border-ink/30 hover:text-ink"}`}>
@@ -56,8 +114,11 @@ export function MediaList() {
           </div>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {items.map((m) => (
-              <li key={m.id}>
-                <Link href={`/dashboard/media/${m.id}`} className="group block rounded-xl border border-line bg-raised p-2 transition hover:border-signal/60">
+              <li key={m.id} className="relative">
+                <span className="absolute left-3.5 top-3.5 z-10 flex rounded bg-raised/90 p-1 shadow-sm">
+                  <Checkbox checked={selected.has(m.id)} onChange={(v) => toggle(m.id, v)} label={`Select ${m.fileName}`} />
+                </span>
+                <Link href={`/dashboard/media/${m.id}`} className={`group block rounded-xl border bg-raised p-2 transition hover:border-signal/60 ${selected.has(m.id) ? "border-signal" : "border-line"}`}>
                   <MediaThumb media={m} className="h-28 w-full" />
                   <p className="mt-2 truncate text-xs font-medium text-ink" title={m.fileName}>{m.fileName}</p>
                   <div className="mt-1 flex items-center justify-between text-[11px]">
@@ -191,7 +252,7 @@ export function MediaUpload() {
 
 // ----------------------------------------------------------------------------- detail
 export function MediaDetail() {
-  const { doc, removeMedia, confirm, notify, published } = useEditor();
+  const { doc, update, applySaved, dirty, confirm, notify, published } = useEditor();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
@@ -207,25 +268,29 @@ export function MediaDetail() {
     );
   }
 
-  const usage = mediaUsage(doc, media.id);
+  const usage = usageOf(doc, { kind: "media", id: media.id });
   const onLiveSite = published ? referencedMediaIds(published.doc).has(media.id) : false;
   const uploaded = media.url.startsWith("/media/");
   const fullUrl = media.url.startsWith("/") && typeof window !== "undefined" ? `${window.location.origin}${media.url}` : media.url;
 
   const remove = async () => {
+    const text = deleteConfirmation(`"${media.fileName}"`, usage);
     const ok = await confirm({
-      title: `Delete ${media.fileName}?`,
-      body: uploaded ? "The file is removed from the library. This is not part of the draft, so Discard won't bring it back." : "The link is removed from the library. The file itself stays where it is hosted.",
-      confirmLabel: "Delete file",
+      ...text,
+      body: `${text.body} ${uploaded ? "Deleting a file can't be undone with Discard." : "The file itself stays where it is hosted."}${onLiveSite ? " The live site keeps showing it until you publish." : ""}`,
+      confirmLabel: usage.some((u) => u.visible) ? "Delete anyway" : "Delete file",
       danger: true,
     });
     if (!ok) return;
     setDeleting(true);
     try {
-      const res = await deleteMediaAction(media.id);
+      const res = await deleteMediaAction([media.id]);
       if (!res.ok) return notify(res.error, "error");
-      removeMedia(media.id);
-      notify("File deleted.", "success");
+      // Without other unsaved edits, the server's saved draft is the working copy;
+      // otherwise clean up the working copy the same way and keep the edits.
+      if (dirty) update((d) => deleteLibraryItem(d, { kind: "media", id: media.id }));
+      else applySaved(res.data.doc, res.data.hash);
+      notify(usage.length ? `File deleted and removed from ${usage.length} place${usage.length === 1 ? "" : "s"}.` : "File deleted.", "success");
       router.push(back.href);
     } catch {
       notify("Couldn't reach the server.", "error");
@@ -268,15 +333,14 @@ export function MediaDetail() {
           {usage.length === 0 ? <p className="text-sm italic text-muted">Not used anywhere in the draft.</p> : (
             <ul className="space-y-1">
               {usage.map((u, i) => (
-                <li key={i}><Link href={u.href} className="-mx-2 block rounded-lg px-2 py-1.5 text-sm text-signal-ink transition hover:bg-sand">{u.label}</Link></li>
+                <li key={i}><Link href={u.href} className="-mx-2 block rounded-lg px-2 py-1.5 text-sm text-signal-ink transition hover:bg-sand">{u.label}{!u.visible && <span className="text-muted"> · hidden</span>}</Link></li>
               ))}
             </ul>
           )}
-          {onLiveSite && usage.length === 0 && <p className="mt-2 text-sm text-warn">The live site still uses this file. Publish first, then it can be deleted.</p>}
         </Card>
 
-        <Card title="Delete file" description={usage.length ? "Remove it from the places above first, then save the draft." : onLiveSite ? "Publish your draft first so the live site stops using it." : "This file is safe to delete."}>
-          <Button variant="danger" disabled={deleting || usage.length > 0 || onLiveSite} onClick={() => { void remove(); }}><FiTrash2 /> {deleting ? "Deleting…" : "Delete file"}</Button>
+        <Card title="Delete file" description={usage.length ? "Deleting removes it from the places above first." : "Nothing in your draft uses this file."}>
+          <Button variant="danger" disabled={deleting} onClick={() => { void remove(); }}><FiTrash2 /> {deleting ? "Deleting…" : "Delete file"}</Button>
         </Card>
       </div>
     </div>

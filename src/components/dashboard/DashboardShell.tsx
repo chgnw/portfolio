@@ -11,6 +11,7 @@ import type { PublishRecord } from "@/lib/content/store";
 import { isMessage, type FromPreview, type ToPreview } from "@/lib/preview-protocol";
 import { EditorContext, type ConfirmOptions, type DraftStatus, type EditorApi, type Issue } from "./EditorContext";
 import { Badge, Button } from "./fields";
+import { LogoMark } from "@/components/Logo";
 import { activeNavItem, NAV_GROUPS, previewSectionFor } from "./nav";
 
 const DEVICES = {
@@ -171,6 +172,11 @@ export function DashboardShell({
     // Media is persisted immediately on upload/delete; it isn't a draft change.
     addMedia: (media: MediaItem) => setDoc((prev) => ({ ...prev, media: [media, ...prev.media.filter((m) => m.id !== media.id)] })),
     removeMedia: (mediaId: string) => setDoc((prev) => ({ ...prev, media: prev.media.filter((m) => m.id !== mediaId) })),
+    applySaved: (saved, hash) => {
+      setDoc(saved);
+      setSavedHash(hash);
+      setDirty(false);
+    },
     notify, confirm, status, dirty, busy, issues,
     clearIssues: () => setIssues([]),
     save, publish, discard, published, history, user,
@@ -268,9 +274,7 @@ export function DashboardShell({
         {navOpen && <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}
         <aside className={`${navOpen ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col border-r border-line bg-side shadow-[20px_0_50px_-20px_rgb(29_28_26/0.4)] transition-transform lg:w-[248px] lg:shadow-none lg:static lg:translate-x-0`}>
           <div className="flex h-[60px] shrink-0 items-center gap-2.5 border-b border-line px-[18px]">
-            <span className="flex h-[30px] w-[30px] items-center justify-center rounded-[9px] bg-ink font-display text-[15px] font-bold text-paper">
-              {(doc.profile.fullName.trim()[0] ?? "P").toUpperCase()}
-            </span>
+            <LogoMark className="h-[30px] w-[30px] shrink-0 text-ink" />
             <div className="min-w-0 leading-tight">
               <p className="truncate text-sm font-semibold text-ink">Portfolio</p>
               <p className="truncate text-xs text-muted">Owner dashboard</p>
@@ -384,6 +388,11 @@ export function DashboardShell({
               className="pop w-full max-w-[440px] rounded-[18px] bg-raised p-6 shadow-[0_30px_70px_-20px_rgb(29_28_26/0.45),0_0_0_1px_rgb(29_28_26/0.11)]">
               <h2 id="dash-dialog-title" className="display text-[19px] leading-snug tracking-[-0.02em]">{dialog.options.title}</h2>
               {dialog.options.body && <p className="mt-2 text-sm leading-relaxed text-ink-soft">{dialog.options.body}</p>}
+              {dialog.options.items && dialog.options.items.length > 0 && (
+                <ul className="mt-3 max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-sm text-ink">
+                  {dialog.options.items.map((item, i) => <li key={i}>{item}</li>)}
+                </ul>
+              )}
               <div className="mt-6 flex justify-end gap-2">
                 <Button variant="ghost" onClick={() => closeDialog(false)}>{dialog.options.cancelLabel ?? "Cancel"}</Button>
                 <Button variant={dialog.options.danger ? "destructive" : "primary"} autoFocus onClick={() => closeDialog(true)}>

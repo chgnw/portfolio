@@ -10,14 +10,13 @@ import { NAV_GROUPS } from "../nav";
 
 export const formatDateTime = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function Overview({ defaultLoginOpen = false }: { defaultLoginOpen?: boolean }) {
+export function Overview() {
   const { doc, status, published, history, busy, save } = useEditor();
   const pending = countChanges(diffDocuments(published?.doc ?? null, doc));
   const stats = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.count);
 
   // Small content checks, each linking to where it is fixed.
   const checks: { text: string; href: string }[] = [];
-  if (defaultLoginOpen) checks.push({ text: "The administrator login still uses the default password. Add your own login, then remove it.", href: "/dashboard/account" });
   if (!doc.profile.fullName.trim() || !doc.profile.jobTitle.trim()) checks.push({ text: "Your name or job title is empty, so a placeholder is shown.", href: "/dashboard/profile" });
   if (!doc.profile.cvMediaId) checks.push({ text: "No CV uploaded — the download button is hidden.", href: "/dashboard/profile" });
   const noImages = doc.projects.filter((p) => p.isActive && p.imageMediaIds.length === 0).length;

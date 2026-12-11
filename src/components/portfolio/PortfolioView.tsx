@@ -5,6 +5,7 @@ import { useReducedMotion } from "framer-motion";
 import type { SectionKey } from "@/lib/content/registry";
 import type { PortfolioView as View } from "@/lib/content/view";
 import { IconProvider } from "@/components/icons/Icon";
+import { LogoMark } from "@/components/Logo";
 import { Navbar } from "./Navbar";
 import { Home } from "./Home";
 import { About } from "./About";
@@ -105,8 +106,9 @@ export function PortfolioView({ view, icons = {}, section, enableDashboardShortc
             );
           })}
         </main>
-        <footer className="mx-auto w-full max-w-[1280px] px-5 pb-36 pt-24 text-sm text-muted sm:px-10 md:pt-30">
-          © {new Date().getFullYear()} {view.profile.fullName}
+        <footer className="mx-auto flex w-full max-w-[1280px] items-center gap-3 px-5 pb-36 pt-24 text-sm text-muted sm:px-10 md:pt-30">
+          <LogoMark className="h-6 w-6 text-ink" />
+          <span>© {new Date().getFullYear()} {view.profile.fullName}</span>
         </footer>
         <Navbar items={view.nav} activeSection={active} setActiveSection={goTo} />
       </div>

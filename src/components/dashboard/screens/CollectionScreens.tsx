@@ -4,22 +4,37 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { FiAlertCircle, FiEdit2, FiInbox, FiPlus, FiSearch, FiTrash2 } from "react-icons/fi";
+import { deleteConfirmation, deleteLibraryItem, usageOf, usageOfMany } from "@/lib/content/references";
 import { COLLECTIONS, type CollectionDef, type CollectionKey } from "../collections";
 import { useEditor } from "../EditorContext";
-import { Badge, Button, Card, EmptyState, inputCls, PageHeader, Switch, Toggle } from "../fields";
+import { Badge, Button, Card, Checkbox, EmptyState, inputCls, PageHeader, Switch, Toggle } from "../fields";
 import { GripIcon, moveItem, useSortable } from "../sortable";
 
 type Item = { id: string; isActive: boolean };
 
-/** Shared delete flow: explains why a delete is blocked, otherwise asks for confirmation. */
+/**
+ * Shared delete flow. Library data (organizations, technologies) is first
+ * removed from everything that uses it; the confirmation lists the visible
+ * entries that still use it.
+ */
 function useDelete(def: CollectionDef<Item>) {
   const { doc, update, confirm, notify } = useEditor();
   return async (item: Item): Promise<boolean> => {
     const name = def.title(item, doc);
-    const blocked = def.blockDelete?.(item, doc);
-    if (blocked) {
-      await confirm({ title: `"${name}" can't be deleted yet`, body: blocked, confirmLabel: "OK", cancelLabel: "Close" });
-      return false;
+    if (def.library) {
+      const ref = { kind: def.library, id: item.id };
+      const usage = usageOf(doc, ref);
+      const text = deleteConfirmation(`"${name}"`, usage);
+      const ok = await confirm({
+        ...text,
+        body: `${text.body} The live site keeps showing it until you publish.`,
+        confirmLabel: usage.some((u) => u.visible) ? "Delete anyway" : `Delete ${def.singular}`,
+        danger: true,
+      });
+      if (!ok) return false;
+      update((d) => deleteLibraryItem(d, ref));
+      notify(usage.length ? `Deleted "${name}" and removed it from ${usage.length} place${usage.length === 1 ? "" : "s"}.` : `Deleted "${name}" from the draft.`, "info");
+      return true;
     }
     const ok = await confirm({
       title: `Delete "${name}"?`,
@@ -34,17 +49,64 @@ function useDelete(def: CollectionDef<Item>) {
   };
 }
 
+/** Bulk delete for library data: one confirmation for all selected items. */
+function useDeleteMany(def: CollectionDef<Item>) {
+  const { doc, update, confirm, notify } = useEditor();
+  return async (items: Item[]): Promise<boolean> => {
+    if (!def.library || items.length === 0) return false;
+    const kind = def.library;
+    const refs = items.map((x) => ({ kind, id: x.id }));
+    const usage = usageOfMany(doc, refs);
+    const subject = items.length === 1 ? `"${def.title(items[0], doc)}"` : `${items.length} ${def.plural.toLowerCase()}`;
+    const text = deleteConfirmation(subject, usage);
+    const ok = await confirm({
+      ...text,
+      body: `${text.body} The live site keeps showing ${items.length === 1 ? "it" : "them"} until you publish.`,
+      confirmLabel: usage.some((u) => u.visible) ? "Delete anyway" : `Delete ${items.length === 1 ? def.singular : def.plural.toLowerCase()}`,
+      danger: true,
+    });
+    if (!ok) return false;
+    update((d) => refs.forEach((ref) => deleteLibraryItem(d, ref)));
+    notify(`Deleted ${subject}${usage.length ? ` and removed ${items.length === 1 ? "it" : "them"} from ${usage.length} place${usage.length === 1 ? "" : "s"}` : ""}.`, "info");
+    return true;
+  };
+}
+
 // ----------------------------------------------------------------------------- list
 export function CollectionList({ collection }: { collection: CollectionKey }) {
   const def = COLLECTIONS[collection] as CollectionDef<Item>;
   const { doc, update } = useEditor();
   const remove = useDelete(def);
+  const removeMany = useDeleteMany(def);
   const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const base = `/dashboard/${def.slug}`;
   const all = def.items(doc);
   const q = query.trim().toLowerCase();
   const items = q ? all.filter((x) => `${def.title(x, doc)} ${def.subtitle?.(x, doc) ?? ""}`.toLowerCase().includes(q)) : all;
   const hidden = all.filter((x) => !x.isActive).length;
+
+  // Bulk selection (library data only). "Select all" covers the rows currently listed.
+  const bulk = !!def.library;
+  const chosen = all.filter((x) => selected.has(x.id));
+  const allListed = items.length > 0 && items.every((x) => selected.has(x.id));
+  const someListed = items.some((x) => selected.has(x.id));
+  const toggle = (id: string, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const toggleAll = (on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      items.forEach((x) => (on ? next.add(x.id) : next.delete(x.id)));
+      return next;
+    });
+  const deleteSelected = async () => {
+    if (await removeMany(chosen)) setSelected(new Set());
+  };
 
   const canSort = !!def.reorder && !q && all.length > 1;
   const sortable = useSortable(all.length, (from, to) => update((draft) => def.write(draft, moveItem(def.items(draft), from, to))));
@@ -72,6 +134,18 @@ export function CollectionList({ collection }: { collection: CollectionKey }) {
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-3">
+            {bulk && (
+              <label className="flex items-center gap-2 pl-3 text-sm text-muted">
+                <Checkbox checked={allListed} indeterminate={someListed} onChange={toggleAll} label={allListed ? "Deselect all" : "Select all"} />
+                {chosen.length > 0 ? <span className="font-medium text-ink">{chosen.length} selected</span> : "Select all"}
+              </label>
+            )}
+            {bulk && chosen.length > 0 && (
+              <>
+                <Button variant="danger" size="sm" onClick={() => { void deleteSelected(); }}><FiTrash2 /> Delete selected</Button>
+                <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear</Button>
+              </>
+            )}
             <p className="text-sm text-muted">
               {all.length} {all.length === 1 ? "entry" : "entries"}
               {hidden > 0 && <> · {hidden} {def.activeLabel === "Active" ? "inactive" : "hidden"}</>}
@@ -94,6 +168,7 @@ export function CollectionList({ collection }: { collection: CollectionKey }) {
                   className={`group/row relative flex items-center gap-3 border-b border-line px-3 py-3 transition-colors last:border-b-0 hover:bg-paper
                     data-[dragging]:rounded-xl data-[dragging]:border-transparent data-[dragging]:bg-[var(--color-raised)] data-[dragging]:shadow-[0_18px_36px_-16px_rgb(29_28_26/0.45),0_0_0_1px_rgb(29_28_26/0.16)]`}>
                   {drop && <span aria-hidden className={`pointer-events-none absolute inset-x-3 h-0.5 rounded-full bg-signal ${drop === "before" ? "-top-px" : "-bottom-px"}`} />}
+                  {bulk && <Checkbox checked={selected.has(item.id)} onChange={(v) => toggle(item.id, v)} label={`Select ${def.title(item, doc)}`} />}
                   {canSort && (
                     <button {...sortable.handleProps(index, `Drag ${def.title(item, doc)} to reorder`)}
                       className="flex h-8 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:text-ink group-data-[dragging]/row:text-ink">

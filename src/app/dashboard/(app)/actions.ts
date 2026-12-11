@@ -7,16 +7,15 @@ import { hashPassword, validatePasswordStrength, verifyPassword } from "@/lib/au
 import { logout, requireUser } from "@/lib/auth/session";
 import { createUser, normalizeUsername, validateUsername } from "@/lib/auth/users";
 import { DRAFT_TAG, PUBLISHED_TAG, PUBLISH_HISTORY_TAG } from "@/lib/content/queries";
+import { deleteLibraryItem, usageOfMany } from "@/lib/content/references";
 import { portfolioDocumentSchema, isSafeUrl, type MediaItem, type PortfolioDocument } from "@/lib/content/schema";
 import {
-  getLatestPublish,
   getPublishSnapshot,
   hashDocument,
   insertMedia,
   listPublishes,
   loadDocument,
   publishDocument,
-  referencedMediaIds,
   saveDocument,
   softDeleteMedia,
   type PublishRecord,
@@ -146,14 +145,23 @@ export async function addMediaUrlAction(url: string, fileName: string): Promise<
   return { ok: true, data: { media } };
 }
 
-export async function deleteMediaAction(mediaId: string): Promise<ActionResult> {
-  await requireUser();
-  const [draft, live] = await Promise.all([loadDocument(), getLatestPublish()]);
-  if (referencedMediaIds(draft).has(mediaId)) return { ok: false, error: "This file is still used in your saved draft. Remove it there and save first." };
-  if (live && referencedMediaIds(live.doc).has(mediaId)) return { ok: false, error: "This file is used on the live site. Publish without it first." };
-  await softDeleteMedia(String(mediaId));
+/**
+ * Removes files from everything in the saved draft that uses them, then
+ * deletes them. The live site keeps working until the next publish: deleted
+ * files are still served to older snapshots.
+ */
+export async function deleteMediaAction(mediaIds: string[]): Promise<ActionResult<{ hash: string; doc: PortfolioDocument }>> {
+  const user = await requireUser();
+  const refs = [...new Set(mediaIds.map(String))].slice(0, 500).map((id) => ({ kind: "media" as const, id }));
+  const draft = await loadDocument();
+  if (usageOfMany(draft, refs).length) {
+    refs.forEach((ref) => deleteLibraryItem(draft, ref));
+    await saveDocument(draft, user.userId);
+  }
+  await softDeleteMedia(refs.map((ref) => ref.id));
   updateTag(DRAFT_TAG);
-  return { ok: true, data: null };
+  const stored = await loadDocument();
+  return { ok: true, data: { hash: hashDocument(stored), doc: stored } };
 }
 
 // -----------------------------------------------------------------------------

@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { FiAlertCircle } from "react-icons/fi";
+import { LogoMark } from "@/components/Logo";
 import { loginAction } from "./actions";
 
 const inputCls =
@@ -15,9 +16,7 @@ export function LoginForm() {
   return (
     <form action={formAction} className="w-full max-w-[400px]">
       <div className="text-center">
-        <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-[13px] bg-ink font-display text-xl font-bold text-paper" aria-hidden>
-          C
-        </span>
+        <LogoMark className="mx-auto h-12 w-12 text-ink" />
         <h1 className="display mt-[18px] text-[30px]">Dashboard</h1>
         <p className="mt-1.5 text-sm text-ink-soft">Owner access only.</p>
       </div>

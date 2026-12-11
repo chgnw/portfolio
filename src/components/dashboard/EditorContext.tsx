@@ -12,6 +12,8 @@ export interface Issue {
 export interface ConfirmOptions {
   title: string;
   body?: string;
+  /** Optional bullet list under the body (e.g. what still uses an item). */
+  items?: string[];
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
@@ -28,6 +30,8 @@ export interface EditorApi {
   replaceDoc: (doc: PortfolioDocument) => void;
   addMedia: (media: MediaItem) => void;
   removeMedia: (mediaId: string) => void;
+  /** Takes a draft the server just saved (e.g. after deleting a file) as the clean working copy. */
+  applySaved: (doc: PortfolioDocument, hash: string) => void;
   notify: (message: string, kind?: "success" | "error" | "info") => void;
   /** In-app confirmation dialog; resolves to true when confirmed. */
   confirm: (options: ConfirmOptions) => Promise<boolean>;

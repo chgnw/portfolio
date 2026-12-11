@@ -53,7 +53,7 @@ export function Account({ logins, currentUserId }: { logins: LoginSummary[]; cur
       <div className="space-y-5">
         <Card
           title="Logins"
-          description="Each login has its own password. Add your own e-mail, check it works, then remove the default administrator login."
+          description="Each login has its own password. Add a spare e-mail so you can still get in if you lose one."
         >
           <ul className="divide-y divide-line">
             {logins.map((login) => (

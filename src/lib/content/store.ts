@@ -360,8 +360,9 @@ export async function getMediaContent(id: string): Promise<{ mimeType: string; f
   return { mimeType: str(r.szMimeType), fileName: str(r.szFileName), content: new Uint8Array(r.binContent as Buffer) };
 }
 
-export async function softDeleteMedia(id: string): Promise<void> {
-  await writeBatch([{ sql: `UPDATE ms_media SET bIsDeleted = 1 WHERE szMediaId = ?`, args: [id] }]);
+export async function softDeleteMedia(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await writeBatch([{ sql: `UPDATE ms_media SET bIsDeleted = 1 WHERE szMediaId IN (${ids.map(() => "?").join(", ")})`, args: ids }]);
 }
 
 export { referencedMediaIds } from "./references";

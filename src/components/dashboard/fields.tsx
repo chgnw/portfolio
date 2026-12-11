@@ -51,6 +51,21 @@ export function TextArea({
   );
 }
 
+/** Row-selection checkbox; `indeterminate` shows a dash (some selected). */
+export function Checkbox({ checked, indeterminate = false, onChange, label }: { checked: boolean; indeterminate?: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <input
+      type="checkbox"
+      aria-label={label}
+      title={label}
+      checked={checked}
+      ref={(el) => { if (el) el.indeterminate = indeterminate && !checked; }}
+      onChange={(e) => onChange(e.target.checked)}
+      className="h-4 w-4 shrink-0 cursor-pointer rounded accent-[var(--color-ink)]"
+    />
+  );
+}
+
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <button
