@@ -39,6 +39,7 @@ export const SITE_TEXT = {
   about: {
     heading: "About Me",
     educationHeading: "Educations",
+    gpaLabel: "GPA",
     experienceHeading: "Experiences",
     educationEmpty: "No education added yet.",
     experienceEmpty: "No experience added yet.",

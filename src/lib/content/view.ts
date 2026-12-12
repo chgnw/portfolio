@@ -31,7 +31,7 @@ export interface PortfolioView {
     cvUrl: string | null;
     cvFileName: string;
   };
-  educations: { id: string; institution: string; institutionUrl: string | null; degree: string; period: string; logoUrl: string }[];
+  educations: { id: string; institution: string; institutionUrl: string | null; degree: string; gpa: string; period: string; logoUrl: string }[];
   experiences: {
     id: string;
     company: string;
@@ -105,6 +105,7 @@ export function resolvePortfolio(doc: PortfolioDocument): PortfolioView {
         institution: or(org.name, "Institution"),
         institutionUrl: org.websiteUrl || null,
         degree: or(e.degree, "Degree"),
+        gpa: e.gpa.trim(),
         period: formatPeriod(e, present),
         logoUrl: mediaUrl(org.logoMediaId) ?? PLACEHOLDER_IMAGE,
       }];

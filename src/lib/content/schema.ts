@@ -87,14 +87,18 @@ export const educationSchema = z.object({
   organizationId: id,
   degree: text(200),
   ...period,
+  /** GPA (IP/IPK) as typed, e.g. "3.85 / 4.00"; '' hides it. */
+  gpa: text(20),
 });
+
+export const MAX_PROJECT_IMAGES = 30;
 
 export const projectSchema = z.object({
   ...entry,
   title: text(200),
   summary: longText,
   /** Screenshot media ids, in carousel order. */
-  imageMediaIds: z.array(id).max(30),
+  imageMediaIds: z.array(id).max(MAX_PROJECT_IMAGES),
   /** Tech-stack technology ids, in tag order. */
   technologyIds: z.array(id).max(50),
   githubUrl: url,

@@ -92,7 +92,7 @@ export function IconPicker({ label, value, onChange }: { label: string; value: I
         <IconSearchModal initial={value.iconKey} onClose={() => setModal(null)} onSelect={(iconKey) => onChange({ iconKey, iconMediaId: null })} />
       )}
       {modal === "image" && (
-        <MediaLibraryModal accept="image" onClose={() => setModal(null)} onSelect={(m) => onChange({ iconKey: null, iconMediaId: m.id })} />
+        <MediaLibraryModal accept="image" onClose={() => setModal(null)} onSelect={([m]) => onChange({ iconKey: null, iconMediaId: m.id })} />
       )}
     </div>
   );

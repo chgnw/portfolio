@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { FiX } from "react-icons/fi";
 import { newId } from "@/lib/ids";
 import { useEditor } from "./EditorContext";
@@ -76,55 +76,39 @@ export function EmploymentTypeInput({ value, onChange }: { value: string; onChan
   );
 }
 
-/** Find a technology by name or create it; returns its id. */
-export function useTechnologyResolver() {
-  const { doc, update } = useEditor();
-  return (name: string): string | null => {
-    const trimmed = name.trim();
-    if (!trimmed) return null;
-    const found = doc.technologies.find((t) => t.name.toLowerCase() === trimmed.toLowerCase());
-    if (found) return found.id;
-    const created = { id: newId("technology"), isActive: true, name: trimmed, iconKey: null, iconMediaId: null, skillOrder: null, certificateMediaId: null };
-    update((d) => { d.technologies.push(created); });
-    return created.id;
-  };
-}
-
-/** Tag input for project tech stacks (backed by the shared technology catalogue). */
-export function TechnologyTags({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+/** Project tech stack: a dropdown over the Technologies library; picked ones become removable chips. */
+export function TechnologyPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const { doc } = useEditor();
-  const resolve = useTechnologyResolver();
-  const [text, setText] = useState("");
-  const names = new Map(doc.technologies.map((t) => [t.id, t.name]));
-
-  const add = () => {
-    const techId = resolve(text);
-    setText("");
-    if (!techId || value.includes(techId)) return;
-    onChange([...value, techId]);
+  const byId = new Map(doc.technologies.map((t) => [t.id, t]));
+  const available = doc.technologies.filter((t) => !value.includes(t.id));
+  const label = (id: string) => {
+    const t = byId.get(id);
+    return `${t?.name || "(unnamed)"}${t && !t.isActive ? " (inactive)" : ""}`;
   };
+  const placeholder = doc.technologies.length === 0 ? "No technologies yet" : available.length === 0 ? "All technologies added" : "— select a technology —";
 
   return (
-    <Field label="Tech stack" hint="Press Enter to add. New names are added to the technology catalogue.">
+    <Field label="Tech stack" hint={<>Missing one? Add it in <Link href="/dashboard/technologies" className="underline hover:text-ink">Technologies</Link> first.</>}>
       {(id) => (
         <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">
-            {value.map((techId) => (
-              <span key={techId} className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-1 text-xs text-ink">
-                {names.get(techId) || "(unnamed)"}
-                <button type="button" aria-label="Remove" onClick={() => onChange(value.filter((x) => x !== techId))} className="text-muted hover:text-err">
-                  <FiX size={12} />
-                </button>
-              </span>
-            ))}
-          </div>
-          <input id={id} list="technology-names" className={inputCls} value={text} placeholder="e.g. Next.js"
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
-            onBlur={() => text && add()} />
-          <datalist id="technology-names">
-            {doc.technologies.map((t) => <option key={t.id} value={t.name} />)}
-          </datalist>
+          {value.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {value.map((techId) => (
+                <span key={techId} className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-1 text-xs text-ink">
+                  {label(techId)}
+                  <button type="button" aria-label={`Remove ${label(techId)}`} onClick={() => onChange(value.filter((x) => x !== techId))} className="text-muted hover:text-err">
+                    <FiX size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          {/* Always back on the placeholder, so the next technology can be picked right away. */}
+          <select id={id} className={inputCls} value="" disabled={available.length === 0}
+            onChange={(e) => { if (e.target.value) onChange([...value, e.target.value]); }}>
+            <option value="">{placeholder}</option>
+            {available.map((t) => <option key={t.id} value={t.id}>{label(t.id)}</option>)}
+          </select>
         </div>
       )}
     </Field>

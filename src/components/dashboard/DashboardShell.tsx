@@ -352,9 +352,10 @@ export function DashboardShell({
               </div>
             </main>
 
-            {/* Live preview: stays mounted while hidden so it doesn't reload between pages. */}
+            {/* Live preview: stays mounted while hidden so it doesn't reload between pages. Hidden with
+                visibility, not display: a frame without a layout makes next/image warn about its sizes. */}
             {showPreview && (
-              <section className={`${previewVisible ? "hidden md:flex" : "hidden"} min-w-0 flex-1 flex-col border-l border-line bg-side`} aria-label="Live preview">
+              <section className={`hidden md:flex ${previewVisible ? "" : "md:invisible md:fixed md:inset-0"} min-w-0 flex-1 flex-col border-l border-line bg-side`} aria-label="Live preview">
                 <div className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line pl-4 pr-3 text-xs text-muted">
                   <span className="font-bold text-warn">Draft preview</span>
                   <span className="hidden truncate 2xl:inline">Visitors still see the published site</span>

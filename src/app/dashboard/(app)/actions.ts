@@ -6,7 +6,7 @@ import { query, writeBatch } from "@/lib/db/client";
 import { hashPassword, validatePasswordStrength, verifyPassword } from "@/lib/auth/password";
 import { logout, requireUser } from "@/lib/auth/session";
 import { createUser, normalizeUsername, validateUsername } from "@/lib/auth/users";
-import { DRAFT_TAG, PUBLISHED_TAG, PUBLISH_HISTORY_TAG } from "@/lib/content/queries";
+import { PUBLISHED_TAG, PUBLISH_HISTORY_TAG } from "@/lib/content/queries";
 import { deleteLibraryItem, usageOfMany } from "@/lib/content/references";
 import { portfolioDocumentSchema, isSafeUrl, type MediaItem, type PortfolioDocument } from "@/lib/content/schema";
 import {
@@ -49,7 +49,6 @@ export async function saveDraftAction(input: unknown): Promise<ActionResult<{ ha
   const v = await validate(input);
   if (!v.ok) return v;
   await saveDocument(v.doc, user.userId);
-  updateTag(DRAFT_TAG);
   const stored = await loadDocument();
   return { ok: true, data: { hash: hashDocument(stored), doc: stored } };
 }
@@ -64,7 +63,6 @@ export async function publishAction(
   await saveDocument(v.doc, user.userId);
   const stored = await loadDocument();
   const record = await publishDocument(stored, user.userId, note.slice(0, 300));
-  updateTag(DRAFT_TAG);
   updateTag(PUBLISHED_TAG);
   updateTag(PUBLISH_HISTORY_TAG);
   revalidatePath("/");
@@ -129,7 +127,6 @@ export async function uploadMediaAction(formData: FormData): Promise<ActionResul
 
   const baseName = file.name.replace(/\.[^.]+$/, "").replace(/[^\w\-]+/g, "-").slice(0, 80) || "file";
   const media = await insertMedia({ fileName: `${baseName}.${ALLOWED_UPLOADS[mime]}`, mimeType: mime, content: bytes }, user.userId);
-  updateTag(DRAFT_TAG);
   return { ok: true, data: { media } };
 }
 
@@ -141,7 +138,6 @@ export async function addMediaUrlAction(url: string, fileName: string): Promise<
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   const mime = ext === "pdf" ? "application/pdf" : ext === "svg" ? "image/svg+xml" : `image/${ext === "jpg" ? "jpeg" : ext || "png"}`;
   const media = await insertMedia({ fileName: name, mimeType: mime, externalUrl: clean }, user.userId);
-  updateTag(DRAFT_TAG);
   return { ok: true, data: { media } };
 }
 
@@ -159,7 +155,6 @@ export async function deleteMediaAction(mediaIds: string[]): Promise<ActionResul
     await saveDocument(draft, user.userId);
   }
   await softDeleteMedia(refs.map((ref) => ref.id));
-  updateTag(DRAFT_TAG);
   const stored = await loadDocument();
   return { ok: true, data: { hash: hashDocument(stored), doc: stored } };
 }

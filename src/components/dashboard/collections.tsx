@@ -5,13 +5,13 @@ import { useState, type ReactNode } from "react";
 import { FiPlus, FiX } from "react-icons/fi";
 import { Icon } from "@/components/icons/Icon";
 import { formatPeriod } from "@/lib/content/view";
-import { skillsOf, type Education, type Experience, type Organization, type PortfolioDocument, type Project, type SocialLink, type Technology } from "@/lib/content/schema";
+import { MAX_PROJECT_IMAGES, skillsOf, type Education, type Experience, type Organization, type PortfolioDocument, type Project, type SocialLink, type Technology } from "@/lib/content/schema";
 import { newId } from "@/lib/ids";
 import { useEditor } from "./EditorContext";
 import { Card, Field, inputCls, ListEditor, TextArea, TextInput } from "./fields";
 import { IconPicker } from "./IconPicker";
 import { MediaLibraryModal, MediaPicker, MediaThumb } from "./MediaPicker";
-import { EmploymentTypeInput, OrganizationPicker, PeriodFields, TechnologyTags } from "./masterPickers";
+import { EmploymentTypeInput, OrganizationPicker, PeriodFields, TechnologyPicker } from "./masterPickers";
 import { moveItem, useSortable } from "./sortable";
 
 /**
@@ -103,7 +103,7 @@ const education: CollectionDef<Education> = {
   write: (d, items) => { d.educations = items; },
   blank: (d) => ({
     id: newId("education"), isActive: true, organizationId: d.organizations[0]?.id ?? "", degree: "",
-    startDate: "", endDate: "", isCurrent: false, periodNote: "",
+    startDate: "", endDate: "", isCurrent: false, periodNote: "", gpa: "",
   }),
   title: (e, d) => orgOf(d, e.organizationId)?.name || "Unnamed institution",
   subtitle: (e) => [e.degree, period(e)].filter(Boolean).join(" · "),
@@ -114,8 +114,10 @@ const education: CollectionDef<Education> = {
       <Card title="Institution" description="Institutions are shared with Experience and can be reused.">
         <OrganizationPicker label="Institution" value={e.organizationId} onChange={(organizationId) => onChange({ organizationId })} />
       </Card>
-      <Card title="Program">
+      <Card title="Program" className="space-y-4">
         <TextInput label="Degree / program" value={e.degree} placeholder="e.g. Bachelor of Computer Science" maxLength={200} onChange={(degree) => onChange({ degree })} />
+        <TextInput label="GPA / IP (optional)" value={e.gpa} placeholder="e.g. 3.85 / 4.00" maxLength={20}
+          hint="Shown under the institution. Leave empty to hide it." onChange={(gpa) => onChange({ gpa })} />
       </Card>
       <Card title="Period"><PeriodFields value={e} onChange={onChange} /></Card>
     </>
@@ -129,6 +131,7 @@ type ProjectDetail = Project["details"][number];
 function ImagesEditor({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const { doc } = useEditor();
   const [open, setOpen] = useState(false);
+  const full = value.length >= MAX_PROJECT_IMAGES;
   const sortable = useSortable(value.length, (from, to) => onChange(moveItem(value, from, to)));
   const target = sortable.dragging && sortable.dragging.over !== sortable.dragging.from ? sortable.dragging.over : -1;
   return (
@@ -156,16 +159,17 @@ function ImagesEditor({ value, onChange }: { value: string[]; onChange: (v: stri
           );
         })}
         <li>
-          <button type="button" onClick={() => setOpen(true)}
-            className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-ink/30 text-xs font-medium text-muted transition hover:border-ink/40 hover:text-ink">
+          <button type="button" disabled={full} onClick={() => setOpen(true)}
+            className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-ink/30 text-xs font-medium text-muted transition enabled:hover:border-ink/40 enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-45">
             <FiPlus size={18} /> Add screenshots
           </button>
         </li>
       </ul>
       {value.length === 0 && <p className="mt-2 text-xs text-muted">No screenshots yet — a placeholder image is shown on the site.</p>}
+      {full && <p className="mt-2 text-xs text-muted">That&apos;s the maximum of {MAX_PROJECT_IMAGES} screenshots.</p>}
       {open && (
-        <MediaLibraryModal accept="image" onClose={() => setOpen(false)}
-          onSelect={(m) => onChange([...value, m.id])} />
+        <MediaLibraryModal accept="image" multiple={{ max: MAX_PROJECT_IMAGES - value.length, exclude: value }} onClose={() => setOpen(false)}
+          onSelect={(items) => onChange([...value, ...items.map((m) => m.id)])} />
       )}
     </div>
   );
@@ -198,11 +202,11 @@ const projects: CollectionDef<Project> = {
         <TextInput label="Title" value={p.title} placeholder="Untitled project" maxLength={200} onChange={(title) => onChange({ title })} />
         <TextArea label="Short description" rows={3} value={p.summary} placeholder="Project description coming soon." maxLength={10000} onChange={(summary) => onChange({ summary })} />
       </Card>
-      <Card title="Screenshots" description="The first one is the cover. Drag to reorder.">
+      <Card title="Screenshots" description="Add several at once. The first one is the cover. Drag to reorder.">
         <ImagesEditor value={p.imageMediaIds} onChange={(imageMediaIds) => onChange({ imageMediaIds })} />
       </Card>
-      <Card title="Tech stack" description="Shown under the summary. Technologies are shared with Skills.">
-        <TechnologyTags value={p.technologyIds} onChange={(technologyIds) => onChange({ technologyIds })} />
+      <Card title="Tech stack" description="Shown under the summary, picked from your Technologies library.">
+        <TechnologyPicker value={p.technologyIds} onChange={(technologyIds) => onChange({ technologyIds })} />
       </Card>
       <Card title="Links" description="Optional. Shown as icons next to the project; leave empty to hide.">
         <div className="grid gap-4 sm:grid-cols-2">

@@ -55,7 +55,9 @@ export const About = ({ view }: SectionProps) => {
 
         <List heading={t.educationHeading} empty={t.educationEmpty} isEmpty={view.educations.length === 0}>
           {view.educations.map((edu) => (
-            <Entry key={edu.id} logo={edu.logoUrl} alt={`${edu.institution} logo`} title={edu.degree} org={edu.institution} orgUrl={edu.institutionUrl} period={edu.period} />
+            <Entry key={edu.id} logo={edu.logoUrl} alt={`${edu.institution} logo`} title={edu.degree} org={edu.institution} orgUrl={edu.institutionUrl} period={edu.period}>
+              {edu.gpa && <p className="mt-1 text-sm tabular-nums text-muted">{t.gpaLabel} {edu.gpa}</p>}
+            </Entry>
           ))}
         </List>
       </div>

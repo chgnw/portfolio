@@ -103,7 +103,7 @@ export async function loadDocument(): Promise<PortfolioDocument> {
     })),
     educations: eduRows.map((r) => ({
       id: str(r.szEducationId), isActive: bool(r.bIsActive), organizationId: str(r.szOrganizationId), degree: str(r.szDegree),
-      ...period(r),
+      ...period(r), gpa: str(r.szGpa),
     })),
     projects: projRows.map((r) => ({
       id: str(r.szProjectId), isActive: bool(r.bIsActive), title: str(r.szTitle), summary: str(r.szSummary),
@@ -243,11 +243,11 @@ export async function saveDocument(doc: PortfolioDocument, actor: string): Promi
     },
     {
       table: "tr_education", pk: "szEducationId", hasActive: true, hasDeleted: true,
-      columns: ["szOrganizationId", "szDegree", "szStartDate", "szEndDate", "bIsCurrent", "szPeriodNote", "iSortOrder"],
+      columns: ["szOrganizationId", "szDegree", "szGpa", "szStartDate", "szEndDate", "bIsCurrent", "szPeriodNote", "iSortOrder"],
       rows: sorted(doc.educations).map(({ item: e, i }) => ({
         id: e.id, isActive: e.isActive,
         values: {
-          szOrganizationId: e.organizationId, szDegree: e.degree, szStartDate: e.startDate, szEndDate: e.endDate,
+          szOrganizationId: e.organizationId, szDegree: e.degree, szGpa: e.gpa, szStartDate: e.startDate, szEndDate: e.endDate,
           bIsCurrent: b(e.isCurrent), szPeriodNote: e.periodNote, iSortOrder: i,
         },
       })),
@@ -307,11 +307,20 @@ const toPublishRecord = (r: Row): PublishRecord => ({
   id: str(r.szPublishId), hash: str(r.szContentHash), note: str(r.szNote), publishedAt: str(r.dtmCreatedAt), publishedBy: str(r.szCreatedBy),
 });
 
+/** Snapshots are frozen as published: fill in fields that were added to the document since. */
+function parseSnapshot(json: unknown): PortfolioDocument {
+  const doc = JSON.parse(str(json)) as PortfolioDocument;
+  return { ...doc, educations: doc.educations.map((e) => ({ ...e, gpa: e.gpa ?? "" })) };
+}
+
 export async function getLatestPublish(): Promise<(PublishRecord & { doc: PortfolioDocument }) | null> {
   const [r] = await select(
     `SELECT * FROM tr_publish_history ORDER BY dtmCreatedAt DESC LIMIT 1`,
   );
-  return r ? { ...toPublishRecord(r), doc: JSON.parse(str(r.szSnapshotJson)) } : null;
+  if (!r) return null;
+  const doc = parseSnapshot(r.szSnapshotJson);
+  // Hashed again so an older snapshot still compares equal to an unchanged draft.
+  return { ...toPublishRecord(r), doc, hash: hashDocument(doc) };
 }
 
 export async function listPublishes(limit = 20): Promise<PublishRecord[]> {
@@ -324,7 +333,7 @@ export async function listPublishes(limit = 20): Promise<PublishRecord[]> {
 
 export async function getPublishSnapshot(id: string): Promise<PortfolioDocument | null> {
   const [r] = await select(`SELECT szSnapshotJson FROM tr_publish_history WHERE szPublishId = ?`, [id]);
-  return r ? JSON.parse(str(r.szSnapshotJson)) : null;
+  return r ? parseSnapshot(r.szSnapshotJson) : null;
 }
 
 // -----------------------------------------------------------------------------

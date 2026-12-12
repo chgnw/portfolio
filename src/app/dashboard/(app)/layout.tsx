@@ -13,7 +13,6 @@ export const dynamic = "force-dynamic";
  */
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  // Served from the data cache (busted on save/publish), so the dashboard opens instantly.
   const [draft, published, history] = await Promise.all([getDraftDocument(), getPublishedDocument(), getPublishHistory()]);
   return (
     <DashboardShell

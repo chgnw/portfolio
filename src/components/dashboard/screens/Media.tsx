@@ -4,14 +4,12 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { FiCheck, FiCopy, FiExternalLink, FiImage, FiLink, FiSearch, FiTrash2, FiUpload, FiUploadCloud, FiX } from "react-icons/fi";
-import { addMediaUrlAction, deleteMediaAction, uploadMediaAction } from "@/app/dashboard/(app)/actions";
+import { addMediaUrlAction, deleteMediaAction } from "@/app/dashboard/(app)/actions";
 import { deleteConfirmation, deleteLibraryItem, referencedMediaIds, usageOf, usageOfMany } from "@/lib/content/references";
 import { useEditor } from "../EditorContext";
 import { Badge, Button, Card, Checkbox, EmptyState, inputCls, PageHeader, TextInput } from "../fields";
-import { MediaThumb } from "../MediaPicker";
+import { ACCEPTED_TYPES, MediaThumb, uploadFile } from "../MediaPicker";
 
-const ACCEPT = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif", "application/pdf"];
-const MAX_BYTES = 10 * 1024 * 1024;
 const back = { href: "/dashboard/media", label: "Media" };
 const kind = (mime: string) => (mime === "application/pdf" ? "PDF" : mime.replace("image/", "").replace("+xml", "").toUpperCase());
 
@@ -153,26 +151,14 @@ export function MediaUpload() {
   const uploadFiles = async (files: File[]) => {
     for (const file of files) {
       const key = `${file.name}-${file.size}-${Date.now()}-${Math.random()}`;
-      // Checked again on the server (by the file's real bytes); this just fails fast.
-      const problem = file.size > MAX_BYTES ? "Larger than 10 MB." : file.size === 0 ? "The file is empty." : file.type && !ACCEPT.includes(file.type) ? "Only PNG, JPEG, WebP, GIF, AVIF or PDF." : null;
-      if (problem) {
-        setQueue((q) => [{ key, name: file.name, state: "error", message: problem }, ...q]);
+      setQueue((q) => [{ key, name: file.name, state: "uploading" }, ...q]);
+      const res = await uploadFile(file);
+      if (!res.ok) {
+        patch(key, { state: "error", message: res.error });
         continue;
       }
-      setQueue((q) => [{ key, name: file.name, state: "uploading" }, ...q]);
-      try {
-        const fd = new FormData();
-        fd.set("file", file);
-        const res = await uploadMediaAction(fd);
-        if (!res.ok) {
-          patch(key, { state: "error", message: res.error });
-          continue;
-        }
-        addMedia(res.data.media);
-        patch(key, { state: "done", mediaId: res.data.media.id });
-      } catch {
-        patch(key, { state: "error", message: "Upload failed. Check your connection and try again." });
-      }
+      addMedia(res.media);
+      patch(key, { state: "done", mediaId: res.media.id });
     }
   };
 
@@ -197,7 +183,7 @@ export function MediaUpload() {
       <PageHeader back={back} title="Add files" description="Files are stored right away (they are not part of the draft) and can then be picked anywhere in the dashboard." />
       <div className="space-y-5">
         <Card title="Upload from this device" description="PNG, JPEG, WebP, GIF, AVIF or PDF — up to 10 MB each. SVG is not allowed.">
-          <input ref={fileRef} type="file" hidden multiple accept={ACCEPT.join(",")}
+          <input ref={fileRef} type="file" hidden multiple accept={ACCEPTED_TYPES.any.join(",")}
             onChange={(e) => {
               void uploadFiles(Array.from(e.target.files ?? []));
               e.target.value = "";
