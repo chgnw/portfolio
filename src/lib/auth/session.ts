@@ -22,9 +22,15 @@ export interface SessionUser {
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
+/**
+ * Visitor IP for the login rate limit. Cloudflare sets CF-Connecting-IP itself
+ * (a value sent by the client is overwritten), and the app's port is only open
+ * to this machine, so public requests always come through Cloudflare. Don't use
+ * X-Forwarded-For here: its first entry is whatever the client sent.
+ * Without Cloudflare (e.g. an SSH tunnel to the server) all requests share one bucket.
+ */
 async function clientIp() {
-  const h = await headers();
-  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "").trim().slice(0, 100);
+  return ((await headers()).get("cf-connecting-ip") ?? "direct").trim().slice(0, 100);
 }
 
 export type LoginResult = { ok: true } | { ok: false; error: string };
