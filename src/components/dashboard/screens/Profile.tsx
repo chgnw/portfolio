@@ -28,7 +28,7 @@ export function Profile() {
           <div className="grid gap-4 sm:grid-cols-2">
             <MediaPicker label="CV file (PDF)" accept="pdf" value={p.cvMediaId} onChange={(cvMediaId) => set({ cvMediaId })} hint="No CV — the download button is hidden" />
             <TextInput label="Download file name" value={p.cvFileName} placeholder={PROFILE_FALLBACK.cvFileName} maxLength={200}
-              hint="The name the file gets on the visitor's device." onChange={(cvFileName) => set({ cvFileName })} />
+              hint={`The name the file is saved under when a visitor downloads it; ${PROFILE_FALLBACK.cvFileName} when empty. Files added by URL keep their own name.`} onChange={(cvFileName) => set({ cvFileName })} />
           </div>
         </Card>
       </div>

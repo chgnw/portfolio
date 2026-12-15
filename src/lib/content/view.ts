@@ -74,6 +74,15 @@ export function formatPeriod(
   return range;
 }
 
+/**
+ * Browsers name a download after the server's Content-Disposition header, not
+ * the link's `download` attribute, so an uploaded CV is asked for under the
+ * owner's chosen name. Files linked by URL are served elsewhere and keep theirs.
+ */
+function cvDownloadUrl(url: string | null, fileName: string): string | null {
+  return url?.startsWith("/media/") ? `${url}?download=${encodeURIComponent(fileName)}` : url;
+}
+
 const or = (value: string | null | undefined, fallback: string) => (value && value.trim() ? value : fallback);
 
 export function resolvePortfolio(doc: PortfolioDocument): PortfolioView {
@@ -94,7 +103,7 @@ export function resolvePortfolio(doc: PortfolioDocument): PortfolioView {
       jobTitle: or(doc.profile.jobTitle, PROFILE_FALLBACK.jobTitle),
       shortBio: or(doc.profile.shortBio, PROFILE_FALLBACK.shortBio),
       aboutDescription: or(doc.profile.aboutDescription, PROFILE_FALLBACK.aboutDescription),
-      cvUrl: mediaUrl(doc.profile.cvMediaId),
+      cvUrl: cvDownloadUrl(mediaUrl(doc.profile.cvMediaId), or(doc.profile.cvFileName, PROFILE_FALLBACK.cvFileName)),
       cvFileName: or(doc.profile.cvFileName, PROFILE_FALLBACK.cvFileName),
     },
     educations: active(doc.educations).flatMap((e) => {

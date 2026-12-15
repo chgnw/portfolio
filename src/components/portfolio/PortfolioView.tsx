@@ -32,7 +32,7 @@ interface Props {
   enableDashboardShortcut?: boolean;
 }
 
-/** The whole site: one scrolling page, sections in a fixed order, a floating dock to move between them. */
+/** The whole site: one scrolling page, sections in a fixed order, a top bar to move between them. */
 export function PortfolioView({ view, icons = {}, section, enableDashboardShortcut }: Props) {
   const [active, setActive] = useState<SectionKey>("home");
   const reduceMotion = useReducedMotion();
@@ -99,18 +99,18 @@ export function PortfolioView({ view, icons = {}, section, enableDashboardShortc
                 key={key}
                 id={key}
                 aria-label={key === "home" ? undefined : label}
-                className={`mx-auto w-full max-w-[1280px] px-5 sm:px-10 ${key === "home" ? "pt-[clamp(5.5rem,14vh,8rem)]" : "pt-26 md:pt-40"}`}
+                className={`mx-auto w-full max-w-[1280px] px-5 sm:px-10 ${key === "home" ? "pt-[clamp(7.5rem,17vh,10rem)]" : "pt-26 md:pt-40"}`}
               >
                 <Section view={view} goTo={goTo} />
               </section>
             );
           })}
         </main>
-        <footer className="mx-auto flex w-full max-w-[1280px] items-center gap-3 px-5 pb-36 pt-24 text-sm text-muted sm:px-10 md:pt-30">
+        <footer className="mx-auto flex w-full max-w-[1280px] items-center gap-3 px-5 pb-12 pt-24 text-sm text-muted sm:px-10 md:pt-30">
           <LogoMark className="h-6 w-6 text-ink" />
           <span>© {new Date().getFullYear()} {view.profile.fullName}</span>
         </footer>
-        <Navbar items={view.nav} activeSection={active} setActiveSection={goTo} />
+        <Navbar brand={view.profile.fullName} items={view.nav} activeSection={active} setActiveSection={goTo} />
       </div>
     </IconProvider>
   );
